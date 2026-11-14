@@ -1511,14 +1511,16 @@
     } else {
       TP.audio.sfx("attack");
       meleeHit(p, classDef);
-      if (p.weapon.effect === "spirit") {
-        spawnProjectile({
-          x: p.x + p.w / 2 + p.facing * 22, y: p.y + 18,
-          vx: p.facing * 5.2, vy: 0, kind: "spirit", owner: "player",
-          damage: Math.round(playerDamage(p) * 0.55), r: 9, life: 36, maxLife: 36,
-          color: "#9de0c4", pierce: 3, splash: 0, effect: "none"
-        });
-      }
+    }
+    // O efeito espiritual vale para qualquer arma, inclusive a picareta
+    // arremessada.
+    if (p.weapon.effect === "spirit") {
+      spawnProjectile({
+        x: p.x + p.w / 2 + p.facing * 22, y: p.y + 18,
+        vx: p.facing * 5.2, vy: 0, kind: "spirit", owner: "player",
+        damage: Math.round(playerDamage(p) * 0.55), r: 9, life: 36, maxLife: 36,
+        color: "#9de0c4", pierce: 3, splash: 0, effect: "none"
+      });
     }
     p.attackHitDone = true;
   }
@@ -1575,14 +1577,19 @@
       vx = p.facing * classDef.projectileSpeed;
     }
     const isBow = cls === "bow";
+    const isPick = cls === "pickaxe";
     const pierce = isBow && p.char.id === "arqueira" ? 1 : 0;
     const splash = cls === "staff" && p.char.id === "mago" ? 27 : 0;
     spawnProjectile({
       x: originX, y: originY, vx: vx, vy: vy,
-      kind: isBow ? "arrow" : "spell", owner: "player",
-      damage: playerDamage(p), r: isBow ? 4 : 6,
-      life: isBow ? 80 : 100, maxLife: isBow ? 80 : 100,
-      color: isBow ? "#e0c47d" : (p.weapon.rarity === "mitica" ? "#bd83ff" : "#b9a1ff"),
+      kind: isBow ? "arrow" : (isPick ? "pickaxe" : "spell"), owner: "player",
+      damage: playerDamage(p), r: isBow ? 4 : (isPick ? 9 : 6),
+      life: isBow ? 80 : (isPick ? 70 : 100), maxLife: isBow ? 80 : (isPick ? 70 : 100),
+      color: isBow
+        ? "#e0c47d"
+        : (isPick
+          ? "#a08d63"
+          : (p.weapon.rarity === "mitica" ? "#bd83ff" : "#b9a1ff")),
       pierce: pierce, splash: splash, effect: p.weapon.effect,
       falloff: classDef.falloff || null
     });
@@ -2661,7 +2668,7 @@
           state.projectiles.splice(i, 1);
           continue;
         }
-        if ((pr.kind === "arrow" || pr.kind === "spell" || pr.kind === "spirit") && solidAt(pr.x, pr.y)) {
+        if ((pr.kind === "arrow" || pr.kind === "spell" || pr.kind === "spirit" || pr.kind === "pickaxe") && solidAt(pr.x, pr.y)) {
           burst(pr.x, pr.y, pr.color, 6, 1.3, 1, 0.08);
           if (pr.splash > 0) splashDamage(pr, pr.x, pr.y, undefined, projectileDamage(pr));
           state.projectiles.splice(i, 1);

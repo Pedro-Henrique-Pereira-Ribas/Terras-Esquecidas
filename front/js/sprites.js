@@ -1486,6 +1486,21 @@
       ctx.restore();
       return;
     }
+    if (pr.kind === "pickaxe") {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan2(pr.vy || 0, pr.vx || 1) + Math.PI * 0.25);
+      // cabo de madeira
+      art.rect(ctx, -11, -1, 15, 3, "#8a6b45");
+      art.rect(ctx, -11, -1, 15, 1, "#a07f52");
+      // cabeça de ferro
+      art.rect(ctx, 3, -7, 5, 15, "#b9b09a");
+      art.rect(ctx, 4, -8, 8, 3, "#d6cdb6");
+      art.rect(ctx, 4, 6, 8, 3, "#d6cdb6");
+      art.rect(ctx, 4, -2, 2, 5, "#8d8676");
+      ctx.restore();
+      return;
+    }
     if (pr.kind === "spell") {
       art.glow(ctx, x, y, 22, pr.color || "#c9a6ff", 0.4);
       art.pixelCircle(ctx, x, y, pr.r || 5, pr.color || "#a988e8");

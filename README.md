@@ -64,8 +64,9 @@ O viajante tem um salto extra no ar. Nas fases com chefes voadores, pule e ataqu
 
 ### Alcance das armas
 
-- **Espada e picareta:** curto alcance, dano constante. A picareta do Minerador é pesada, mas abre espaço com cada golpe.
+- **Espada:** alcance médio, dano constante. O Viajante e o Guerreiro agora alcançam bem mais longe que antes.
 - **Arco:** longa distância. Perto demais, a flecha perde força; no alcance máximo, causa mais dano.
+- **Picareta:** o Minerador **arremessa a picareta**, com distância média. É pesada, mas abre espaço com cada golpe.
 - **Cajado:** distância média. O feitiço é mais forte na faixa ideal e perde força de perto ou longe demais.
 
 As armas não custam moedas. Os chefes de progressão entregam automaticamente o próximo degrau da classe equipada, já em uso. Todos os chefes rendem moedas — de 750 a 2.000 no Ato II — que podem ser gastas no **Vestiário** em roupas para qualquer herói ou nos mercadores das três últimas fases do Ato II em encantamentos permanentes. As roupas são cosméticas e permanecem desbloqueadas no save local e, com conta, no servidor, mesmo depois de voltar ao título.

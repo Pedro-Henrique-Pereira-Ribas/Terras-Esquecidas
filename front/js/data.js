@@ -457,9 +457,9 @@
 
   const WEAPON_CLASSES = {
     sword: {
-      name: "Espada", icon: "sword", ranged: false, range: 38,
+      name: "Espada", icon: "sword", ranged: false, range: 54,
       verb: "corte", attackLine: "Um corte limpo.", projectileSpeed: 0,
-      rangeLabel: "Curto"
+      rangeLabel: "Médio"
     },
     bow: {
       name: "Arco", icon: "bow", ranged: true, range: 0,
@@ -469,9 +469,15 @@
       falloff: { mode: "long", near: 40, far: 300, nearMul: 0.45, farMul: 1.1 }
     },
     pickaxe: {
-      name: "Picareta", icon: "pickaxe", ranged: false, range: 45,
-      verb: "picada", attackLine: "A pedra cede.", projectileSpeed: 0,
-      rangeLabel: "Curto"
+      name: "Picareta", icon: "pickaxe", ranged: true, range: 0,
+      verb: "arremesso", attackLine: "A pedra cede.", projectileSpeed: 8.2,
+      rangeLabel: "Médio",
+      /* Média distância: o minerador arremessa a picareta. Dano cheio na
+         faixa ideal, menor colado no alvo e longe demais. */
+      falloff: {
+        mode: "medium", near: 55, idealMin: 120, idealMax: 250, far: 380,
+        nearMul: 0.65, idealMul: 1.05, farMul: 0.55
+      }
     },
     staff: {
       name: "Cajado", icon: "staff", ranged: true, range: 0,
