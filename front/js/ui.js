@@ -2216,6 +2216,9 @@
 
   UI.showEndingResult = function (key, ending, run, note, tone, options) {
     const act2 = !!(options && options.act2);
+    UI.showScreen("screen-ending");
+    UI.showHUD(false);
+    UI.showTouch(false);
     UI.el.endingChoiceView.classList.add("hidden");
     UI.el.endingResultView.classList.remove("hidden");
     UI.el.endingResultView.classList.toggle("act2", act2);

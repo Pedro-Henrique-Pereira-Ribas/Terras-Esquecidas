@@ -30,7 +30,8 @@
     nearNpc: null,
     enchantNpc: null,
     deathTimer: 0,
-    mapCutscene: null
+    mapCutscene: null,
+    freeRealms: null
   };
   TP.state = state;
 
@@ -230,6 +231,8 @@
       updateDying();
     } else if (state.mode === "mapCutscene") {
       updateMapCutscene();
+    } else if (state.mode === "freeRealms") {
+      updateFreeRealms();
     } else if (state.mode === "cutscene") {
       updateParticles();
       if (state.level) updateCamera();
@@ -246,7 +249,7 @@
       }
     }
 
-    if (state.level && state.mode !== "camp" && state.mode !== "enchant" && state.mode !== "ending" && state.mode !== "endingText" && state.mode !== "title" && state.mode !== "mapCutscene") {
+    if (state.level && state.mode !== "camp" && state.mode !== "enchant" && state.mode !== "ending" && state.mode !== "endingText" && state.mode !== "title" && state.mode !== "mapCutscene" && state.mode !== "freeRealms") {
       if (state.mode === "playing") TP.ui.setHUD({ player: state.player, run: state.run, level: state.level });
       else TP.ui.setHUD({ player: state.player, run: state.run, level: state.level });
     }
@@ -277,6 +280,7 @@
     state.nearNpc = null;
     state.endingTone = "dark";
     state.mapCutscene = null;
+    state.freeRealms = null;
     state.camera.x = 0;
     state.camera.shake = 0;
     TP.ui.showHUD(false);
@@ -1154,6 +1158,38 @@
     TP.audio.startTheme(key === "true" ? 4 : 0);
   }
 
+  /* ============================================================
+     CUTSCENE — TODOS OS REINOS LIVRES (fim do Ato II)
+     ============================================================ */
+  function showFreeRealms() {
+    state.mode = "freeRealms";
+    state.hitFlash = 0;
+    state.camera.shake = 0;
+    state.projectiles = [];
+    TP.ui.showTouch(false);
+    TP.ui.showHUD(false);
+    TP.ui.hideDialogue(false);
+    state.freeRealms = { t: 0, per: 64, finale: 150 };
+    TP.audio.startTheme(9);
+  }
+
+  function updateFreeRealms() {
+    const cut = state.freeRealms;
+    if (!cut) { finishFreeRealms(); return; }
+    cut.t++;
+    // Ignora o primeiro instante: a tecla que fechou o diálogo do chefe
+    // ainda está no mesmo quadro e pularia a cutscene inteira.
+    if (cut.t > 12 && TP.input.advancePressed) { finishFreeRealms(); return; }
+    const total = DATA.LEVELS.length * cut.per + cut.finale;
+    if (cut.t >= total) finishFreeRealms();
+  }
+
+  function finishFreeRealms() {
+    if (state.mode !== "freeRealms") return;
+    state.freeRealms = null;
+    showAct2Ending();
+  }
+
   function showAct2Ending() {
     const run = state.run;
     if (!run) return;
@@ -1584,7 +1620,7 @@
       x: originX, y: originY, vx: vx, vy: vy,
       kind: isBow ? "arrow" : (isPick ? "pickaxe" : "spell"), owner: "player",
       damage: playerDamage(p), r: isBow ? 4 : (isPick ? 9 : 6),
-      life: isBow ? 80 : (isPick ? 70 : 100), maxLife: isBow ? 80 : (isPick ? 70 : 100),
+      life: isBow ? 80 : (isPick ? 48 : 100), maxLife: isBow ? 80 : (isPick ? 48 : 100),
       color: isBow
         ? "#e0c47d"
         : (isPick
@@ -2529,7 +2565,7 @@
     TP.ui.showDialogue(lines, function () {
       TP.ui.hideDialogue(false);
       if (b.cfg.act2Final) {
-        showAct2Ending();
+        showFreeRealms();
       } else if (b.cfg.final) {
         showEndingSelection();
       } else {

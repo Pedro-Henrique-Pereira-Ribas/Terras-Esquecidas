@@ -85,7 +85,7 @@ Ao continuar, o herói mantém classe, arma, moedas, roupas, encantamentos, tare
 | Fenda do Vazio | Imperador do Vazio | Suprema |
 | Céu Partido | Arcanjo Caído | Eterna |
 
-O Arcanjo não usa o acampamento final do Rei. Ao vencê-lo, o jogo mostra automaticamente o final do Ato II: **O Céu Sem Dono** com menos de 30 memórias, ou **A Memória Eterna** com as 30.
+O Arcanjo não usa o acampamento final do Rei. Ao vencê-lo, o jogo mostra uma **cutscene dos dez reinos libertos** — um amanhecer para cada terra, do I ao X — e só então o final do Ato II: **O Céu Sem Dono** com menos de 30 memórias, ou **A Memória Eterna** com as 30. A cutscene pode ser pulada com `Enter`, `Espaço`, `E` ou um toque na tela.
 
 ## Mercadores de encantamentos
 

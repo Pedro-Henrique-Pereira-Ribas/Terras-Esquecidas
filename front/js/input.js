@@ -105,6 +105,10 @@
   input.bindCanvas = function (canvas) {
     canvasEl = canvas;
     canvas.addEventListener("pointerdown", function (e) {
+      if (TP.game && TP.game.getMode && TP.game.getMode() === "freeRealms") {
+        input.advancePressed = true;
+        return;
+      }
       if (e.pointerType !== "mouse") return;
       if (!TP.game || TP.game.getMode() !== "playing") return;
       input._mouseHeld = true;

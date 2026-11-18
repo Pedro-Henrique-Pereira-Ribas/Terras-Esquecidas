@@ -34,6 +34,8 @@
       TP.scenery.drawCampScene(ctx, state.time);
     } else if (mode === "ending" || mode === "endingText") {
       TP.scenery.drawThroneScene(ctx, state.time, state.endingTone || "dark");
+    } else if (mode === "freeRealms") {
+      TP.scenery.drawFreeRealms(ctx, state.time, state.freeRealms);
     } else if (state.level) {
       drawWorld(state);
     } else {

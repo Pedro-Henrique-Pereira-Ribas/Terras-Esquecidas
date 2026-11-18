@@ -34,7 +34,8 @@
     },
     drawTitleScene,
     drawCampScene,
-    drawThroneScene
+    drawThroneScene,
+    drawFreeRealms
   };
   TP.scenery = S;
 
@@ -1241,6 +1242,616 @@
     }
     ctx.globalAlpha = 1;
     vignette(ctx, 0.6);
+  }
+
+  /* ============================================================
+     CUTSCENE FINAL — TODOS OS REINOS LIVRES
+     ============================================================ */
+  /* Cada reino ganha um céu de amanhecer com a sua própria cor. */
+  const FREE_TINTS = {
+    ruins:     { top: "#1d2130", mid: "#7d6a5c", low: "#e8c88f", accent: "#e0c27c" },
+    forest:    { top: "#132426", mid: "#4d6b58", low: "#e2cc8f", accent: "#a9d88e" },
+    mountain:  { top: "#18203a", mid: "#5b6a86", low: "#e6cfa2", accent: "#a9c7ee" },
+    mine:      { top: "#221812", mid: "#7a4f35", low: "#f0c079", accent: "#ffb066" },
+    frontier:  { top: "#241017", mid: "#8a4436", low: "#f2c07c", accent: "#ff8a5c" },
+    forge:     { top: "#241310", mid: "#8f4227", low: "#f6c57a", accent: "#ffb066" },
+    temple:    { top: "#1b1d2b", mid: "#6f6a5f", low: "#e9d6a0", accent: "#d8c58a" },
+    desert:    { top: "#2a1a30", mid: "#9c6a54", low: "#f6cf8d", accent: "#e8c36a" },
+    void:      { top: "#151027", mid: "#54406e", low: "#d9b98f", accent: "#b48cff" },
+    celestial: { top: "#1b2a42", mid: "#7c8fa8", low: "#f7e6b4", accent: "#fff0b0" }
+  };
+
+  function freePoly(ctx, pts, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function freeArch(ctx, cx, baseY, w, h) {
+    const half = w / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - half, baseY);
+    ctx.lineTo(cx - half, baseY - h + half);
+    ctx.arc(cx, baseY - h + half, half, Math.PI, 0);
+    ctx.lineTo(cx + half, baseY);
+    ctx.closePath();
+  }
+
+  function hexA(hex, a) {
+    const h = hex.replace("#", "");
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return "rgba(" + r + "," + g + "," + b + "," + a + ")";
+  }
+
+  function freeCaptionShade(ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, 176);
+    g.addColorStop(0, "rgba(9,7,10,.62)");
+    g.addColorStop(0.65, "rgba(9,7,10,.28)");
+    g.addColorStop(1, "rgba(9,7,10,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, 176);
+  }
+
+  function freeBird(ctx, x, y, time, color) {
+    const flap = Math.sin(time * 0.25) * 3;
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y + flap);
+    ctx.lineTo(x, y - 2);
+    ctx.lineTo(x + 5, y + flap);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function freeGround(ctx, accent) {
+    // chão sólido sob o horizonte
+    art.rect(ctx, 0, 300, W, H - 300, "#161016");
+    // luz do amanhecer encostando no chão
+    const g = ctx.createLinearGradient(0, 300, 0, 336);
+    g.addColorStop(0, "rgba(255,224,168,.22)");
+    g.addColorStop(1, "rgba(255,224,168,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 300, W, 36);
+    // linha do horizonte
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    art.rect(ctx, 0, 300, W, 1, accent);
+    ctx.restore();
+    // colinas atrás dos marcos
+    ctx.fillStyle = "#1d1520";
+    ctx.beginPath();
+    ctx.ellipse(86, 396, 250, 92, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(574, 400, 258, 96, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#241a24";
+    ctx.beginPath();
+    ctx.ellipse(320, 430, 300, 128, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function freeCaption(ctx, def, tint, alpha) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    ctx.font = "10px 'Courier New', monospace";
+    ctx.fillStyle = tint.accent;
+    ctx.fillText("REINO " + (def.numeral || ""), 320, 44);
+    ctx.font = "bold 22px 'Courier New', monospace";
+    ctx.fillStyle = "#fff3d2";
+    ctx.fillText(String(def.name || "").toUpperCase(), 320, 70);
+    ctx.fillStyle = "rgba(255,238,196,.32)";
+    ctx.fillRect(244, 80, 152, 1);
+    ctx.font = "10px 'Courier New', monospace";
+    ctx.fillStyle = tint.accent;
+    ctx.fillText("LIVRE", 320, 96);
+    ctx.restore();
+  }
+
+  function freeFinaleCaption(ctx, tint, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    ctx.font = "10px 'Courier New', monospace";
+    ctx.fillStyle = tint.accent;
+    ctx.fillText("O REINO SEM NOME", 320, 46);
+    ctx.font = "bold 24px 'Courier New', monospace";
+    ctx.fillStyle = "#fff6da";
+    ctx.fillText("TODOS OS REINOS", 320, 78);
+    ctx.fillText("ESTÃO LIVRES", 320, 106);
+    ctx.fillStyle = "rgba(255,238,196,.32)";
+    ctx.fillRect(252, 118, 136, 1);
+    ctx.restore();
+  }
+
+  /* Cena de um reino: silhueta do seu marco sob o amanhecer. */
+  function drawFreeRealm(ctx, theme, time, tint) {
+    if (theme === "ruins") realmRuins(ctx, time, tint);
+    else if (theme === "forest") realmForest(ctx, time, tint);
+    else if (theme === "mountain") realmMountain(ctx, time, tint);
+    else if (theme === "mine") realmMine(ctx, time, tint);
+    else if (theme === "frontier") realmFrontier(ctx, time, tint);
+    else if (theme === "forge") realmForge(ctx, time, tint);
+    else if (theme === "temple") realmTemple(ctx, time, tint);
+    else if (theme === "desert") realmDesert(ctx, time, tint);
+    else if (theme === "void") realmVoid(ctx, time, tint);
+    else realmCelestial(ctx, time, tint);
+  }
+
+  function realmRuins(ctx, time, tint) {
+    const ink = "#161014";
+    // arco central
+    art.rect(ctx, 276, 214, 18, 88, ink);
+    art.rect(ctx, 346, 214, 18, 88, ink);
+    art.rect(ctx, 268, 202, 34, 14, ink);
+    art.rect(ctx, 338, 202, 34, 14, ink);
+    art.rect(ctx, 302, 200, 12, 10, ink);
+    // colunas laterais
+    art.rect(ctx, 186, 160, 24, 142, ink);
+    art.rect(ctx, 178, 152, 40, 12, ink);
+    art.rect(ctx, 178, 292, 40, 12, ink);
+    art.rect(ctx, 430, 176, 24, 126, ink);
+    art.rect(ctx, 422, 168, 40, 12, ink);
+    art.rect(ctx, 422, 292, 40, 12, ink);
+    // topo quebrado da coluna direita
+    art.rect(ctx, 446, 158, 16, 12, ink);
+    // coluna caída
+    ctx.save();
+    ctx.translate(96, 296);
+    ctx.rotate(-0.06);
+    art.rect(ctx, -44, -7, 88, 14, ink);
+    art.rect(ctx, -50, -9, 10, 18, ink);
+    ctx.restore();
+    // trepadeiras
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.strokeStyle = tint.accent;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 6; i++) {
+      const x = 280 + i * 14;
+      ctx.beginPath();
+      ctx.moveTo(x, 204);
+      ctx.quadraticCurveTo(x + Math.sin(time * 0.02 + i) * 4, 226, x + 2, 244 + (i % 3) * 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // pássaros voltando
+    freeBird(ctx, 250 + Math.sin(time * 0.02) * 14, 118, time, tint.accent);
+    freeBird(ctx, 380 + Math.sin(time * 0.02 + 1.6) * 14, 104, time + 20, tint.accent);
+  }
+
+  function realmForest(ctx, time, tint) {
+    const ink = "#0f1a16";
+    function tree(x, base, scale) {
+      art.rect(ctx, x - 5 * scale, base - 70 * scale, 10 * scale, 70 * scale, ink);
+      art.pixelCircle(ctx, x, base - 84 * scale, 30 * scale, ink);
+      art.pixelCircle(ctx, x - 22 * scale, base - 66 * scale, 20 * scale, ink);
+      art.pixelCircle(ctx, x + 22 * scale, base - 66 * scale, 20 * scale, ink);
+      art.pixelCircle(ctx, x, base - 108 * scale, 20 * scale, ink);
+    }
+    tree(92, 304, 1.5);
+    tree(556, 304, 1.7);
+    tree(186, 300, 0.75);
+    tree(462, 300, 0.85);
+    // caminho iluminado
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    freePoly(ctx, [298, 302, 342, 302, 404, 360, 236, 360], tint.accent);
+    ctx.restore();
+    // vaga-lumes
+    const rnd = art.rng(41);
+    for (let i = 0; i < 9; i++) {
+      const x = 250 + rnd() * 140 + Math.sin(time * 0.02 + i) * 16;
+      const y = 190 + rnd() * 100 + Math.cos(time * 0.017 + i) * 10;
+      ctx.globalAlpha = 0.35 + Math.sin(time * 0.05 + i * 2) * 0.2;
+      art.rect(ctx, x, y, 2, 2, tint.accent);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function realmMountain(ctx, time, tint) {
+    freePoly(ctx, [-60, 302, 120, 128, 292, 302], "#151a28");
+    freePoly(ctx, [150, 302, 356, 76, 560, 302], "#11141f");
+    freePoly(ctx, [430, 302, 600, 158, 740, 302], "#151a28");
+    freePoly(ctx, [-60, 302, 54, 196, 176, 302], "#1d2233");
+    // neves
+    freePoly(ctx, [120, 128, 100, 156, 112, 152, 122, 162, 134, 152, 142, 158], "#efe4c9");
+    freePoly(ctx, [356, 76, 330, 112, 344, 106, 356, 118, 370, 106, 382, 114], "#f6ecd2");
+    freePoly(ctx, [600, 158, 582, 182, 594, 178, 602, 188, 614, 178, 620, 182], "#e9dfc8");
+    freeBird(ctx, 190 + Math.sin(time * 0.02) * 12, 108, time, tint.accent);
+    freeBird(ctx, 224 + Math.sin(time * 0.02 + 1) * 12, 94, time + 20, tint.accent);
+    freeBird(ctx, 500 + Math.sin(time * 0.02 + 3) * 10, 120, time + 40, tint.accent);
+  }
+
+  function realmMine(ctx, time, tint) {
+    const ink = "#181113";
+    freePoly(ctx, [-20, 302, 60, 240, 180, 210, 320, 200, 470, 212, 590, 244, 660, 302], ink);
+    // portal
+    freeArch(ctx, 320, 302, 78, 74);
+    ctx.fillStyle = "#0a0708";
+    ctx.fill();
+    ctx.save();
+    freeArch(ctx, 320, 300, 60, 58);
+    ctx.clip();
+    const g = ctx.createLinearGradient(0, 300, 0, 246);
+    g.addColorStop(0, tint.accent);
+    g.addColorStop(1, "rgba(20,10,6,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(276, 240, 90, 64);
+    ctx.restore();
+    // trilhos
+    ctx.save();
+    ctx.strokeStyle = "#0d090a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(302, 296);
+    ctx.lineTo(258, 356);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(338, 296);
+    ctx.lineTo(382, 356);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      const y = 304 + i * 11;
+      const spread = 42 + i * 9;
+      ctx.beginPath();
+      ctx.moveTo(320 - spread, y);
+      ctx.lineTo(320 + spread, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // carrinho
+    art.rect(ctx, 296, 316, 48, 20, "#1c1416");
+    art.rect(ctx, 300, 310, 40, 8, "#231a1c");
+    art.pixelCircle(ctx, 304, 338, 6, "#0d0a0b");
+    art.pixelCircle(ctx, 336, 338, 6, "#0d0a0b");
+    art.rect(ctx, 302, 316, 36, 3, "#33262a");
+    // picareta encostada
+    ctx.save();
+    ctx.translate(428, 300);
+    ctx.rotate(-0.32);
+    art.rect(ctx, -2, -48, 4, 48, "#2a1f1a");
+    art.rect(ctx, -14, -52, 28, 5, tint.accent);
+    ctx.restore();
+    // lampião
+    art.glow(ctx, 366, 268, 16, tint.accent, 0.22);
+    art.rect(ctx, 364, 264, 4, 7, tint.accent);
+  }
+
+  function realmFrontier(ctx, time, tint) {
+    const ink = "#180f13";
+    // torres
+    art.rect(ctx, 48, 176, 54, 126, ink);
+    art.rect(ctx, 538, 176, 54, 126, ink);
+    art.rect(ctx, 42, 168, 66, 12, ink);
+    art.rect(ctx, 532, 168, 66, 12, ink);
+    // muralha com ameias
+    art.rect(ctx, 96, 238, 448, 64, ink);
+    for (let i = 0; i < 14; i++) art.rect(ctx, 100 + i * 32, 226, 20, 14, ink);
+    // portão aberto com luz
+    freeArch(ctx, 320, 302, 56, 62);
+    ctx.fillStyle = "#0a0708";
+    ctx.fill();
+    ctx.save();
+    freeArch(ctx, 320, 300, 46, 52);
+    ctx.clip();
+    const g = ctx.createLinearGradient(0, 302, 0, 248);
+    g.addColorStop(0, tint.accent);
+    g.addColorStop(1, "rgba(30,15,10,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(292, 244, 56, 60);
+    ctx.restore();
+    // bandeiras
+    [75, 565].forEach(function (x, i) {
+      art.rect(ctx, x, 136, 2, 32, ink);
+      const wave = Math.sin(time * 0.06 + i) * 2;
+      freePoly(ctx, [x + 2, 136, x + 18 + wave, 142, x + 2, 150], tint.accent);
+    });
+  }
+
+  function realmForge(ctx, time, tint) {
+    const ink = "#180f11";
+    // forno
+    art.rect(ctx, 404, 210, 100, 92, ink);
+    freePoly(ctx, [404, 212, 454, 172, 504, 212], ink);
+    art.rect(ctx, 438, 140, 32, 40, ink);
+    // boca acesa
+    ctx.save();
+    freeArch(ctx, 454, 296, 58, 54);
+    ctx.clip();
+    const g = ctx.createLinearGradient(0, 300, 0, 238);
+    g.addColorStop(0, "#ffe3a4");
+    g.addColorStop(0.55, tint.accent);
+    g.addColorStop(1, "#3a1c12");
+    ctx.fillStyle = g;
+    ctx.fillRect(420, 236, 70, 66);
+    ctx.restore();
+    // fumaça
+    for (let i = 0; i < 4; i++) {
+      const y = 136 - ((time * 0.3 + i * 22) % 58);
+      ctx.globalAlpha = 0.1 + (i % 2) * 0.05;
+      art.pixelCircle(ctx, 454 + Math.sin(time * 0.02 + i) * 6, y, 7 + i * 2, "#c8b8a8");
+    }
+    ctx.globalAlpha = 1;
+    // bigorna
+    art.rect(ctx, 214, 258, 74, 14, ink);
+    art.rect(ctx, 236, 272, 30, 24, ink);
+    art.rect(ctx, 228, 292, 46, 10, ink);
+    freePoly(ctx, [288, 258, 314, 250, 314, 264], ink);
+    // faíscas
+    const rnd = art.rng(67);
+    for (let i = 0; i < 12; i++) {
+      const x = 240 + rnd() * 60 + Math.sin(time * 0.06 + i) * 8;
+      const y = 250 - ((time * 0.9 + i * 19) % 70);
+      ctx.globalAlpha = 0.3 + (i % 3) * 0.18;
+      art.rect(ctx, x, y, 1, 2, i % 2 ? "#ffe3a4" : tint.accent);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function realmTemple(ctx, time, tint) {
+    const ink = "#17151c";
+    const steps = [
+      [176, 282, 288, 20],
+      [198, 264, 244, 18],
+      [220, 246, 200, 18],
+      [242, 228, 156, 18],
+      [264, 210, 112, 18],
+      [286, 192, 68, 18]
+    ];
+    steps.forEach(function (s) { art.rect(ctx, s[0], s[1], s[2], s[3], ink); });
+    // escadaria iluminada
+    ctx.save();
+    ctx.globalAlpha = 0.26;
+    ctx.fillStyle = tint.accent;
+    for (let i = 0; i < 6; i++) ctx.fillRect(314 - i * 2, 282 - i * 18, 12 + i * 4, 12);
+    ctx.restore();
+    // colunas
+    art.rect(ctx, 208, 222, 14, 60, ink);
+    art.rect(ctx, 418, 222, 14, 60, ink);
+    // estátua no topo
+    art.rect(ctx, 306, 170, 28, 22, ink);
+    art.rect(ctx, 312, 152, 16, 18, ink);
+    art.rect(ctx, 308, 158, 5, 6, ink);
+    art.rect(ctx, 327, 158, 5, 6, ink);
+    art.rect(ctx, 317, 161, 3, 2, tint.accent);
+    art.rect(ctx, 324, 161, 3, 2, tint.accent);
+    // pássaros
+    freeBird(ctx, 250 + Math.sin(time * 0.02) * 12, 120, time, tint.accent);
+    freeBird(ctx, 396 + Math.sin(time * 0.02 + 2) * 12, 108, time + 20, tint.accent);
+  }
+
+  function realmDesert(ctx, time, tint) {
+    // dunas
+    ctx.fillStyle = "#2a1c22";
+    ctx.beginPath();
+    ctx.ellipse(150, 336, 220, 60, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(500, 340, 240, 66, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // pirâmides
+    freePoly(ctx, [96, 302, 190, 156, 286, 302], "#241820");
+    freePoly(ctx, [236, 302, 318, 206, 400, 302], "#2b1e25");
+    freePoly(ctx, [372, 302, 434, 240, 498, 302], "#241820");
+    // obelisco de vidro
+    const g = ctx.createLinearGradient(552, 190, 566, 302);
+    g.addColorStop(0, "#e8f4f4");
+    g.addColorStop(0.5, "rgba(200,230,236,.8)");
+    g.addColorStop(1, "rgba(120,160,180,.55)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(559, 186);
+    ctx.lineTo(570, 206);
+    ctx.lineTo(566, 302);
+    ctx.lineTo(552, 302);
+    ctx.lineTo(550, 206);
+    ctx.closePath();
+    ctx.fill();
+    art.glow(ctx, 559, 234 + Math.sin(time * 0.03) * 3, 22, "#dff2f4", 0.15);
+    // brilhos na areia
+    const rnd = art.rng(83);
+    for (let i = 0; i < 7; i++) {
+      ctx.globalAlpha = 0.25 + Math.sin(time * 0.04 + i * 2) * 0.2;
+      art.rect(ctx, 120 + rnd() * 380, 300 + rnd() * 34, 2, 1, tint.accent);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function realmVoid(ctx, time, tint) {
+    const ink = "#120d1c";
+    // chão quebrado
+    freePoly(ctx, [-20, 302, 120, 288, 260, 302, 400, 288, 540, 302, 660, 292, 660, 360, -20, 360], "#191221");
+    // a fenda, agora cheia de luz
+    freePoly(ctx, [252, 302, 288, 316, 276, 336, 320, 356, 366, 334, 354, 314, 392, 302], "#ffd89a");
+    freePoly(ctx, [268, 304, 296, 320, 288, 336, 320, 350, 354, 332, 344, 316, 378, 304], "#fff1c8");
+    // pedras flutuando
+    const rocks = [[224, 244, 26, 12], [398, 232, 34, 14], [286, 206, 18, 9], [356, 184, 22, 10]];
+    rocks.forEach(function (r, i) {
+      const bob = Math.sin(time * 0.02 + i * 1.7) * 3;
+      freePoly(ctx, [
+        r[0] - r[2] / 2, r[1] + bob + r[3] / 2,
+        r[0], r[1] + bob - r[3] / 2,
+        r[0] + r[2] / 2, r[1] + bob + r[3] / 2
+      ], ink);
+      art.rect(ctx, r[0] - 4, r[1] + bob - 1, 8, 2, tint.accent);
+    });
+    // luz subindo da fenda
+    for (let i = 0; i < 14; i++) {
+      const x = 300 + Math.sin(i * 1.9) * 22;
+      const y = 350 - ((time * 0.7 + i * 23) % 180);
+      ctx.globalAlpha = 0.2 + (i % 3) * 0.16;
+      art.rect(ctx, x, y, 1, 3, tint.accent);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function realmCelestial(ctx, time, tint) {
+    const ink = "#131826";
+    // nuvens rasgadas
+    function cloud(cx, cy, scale) {
+      const c = "rgba(26,35,54,.9)";
+      ctx.fillStyle = c;
+      ctx.fillRect(cx - 60 * scale, cy, 120 * scale, 10 * scale);
+      art.pixelCircle(ctx, cx - 34 * scale, cy, 16 * scale, c);
+      art.pixelCircle(ctx, cx, cy - 7 * scale, 22 * scale, c);
+      art.pixelCircle(ctx, cx + 36 * scale, cy + 1, 14 * scale, c);
+      art.rect(ctx, cx - 20 * scale, cy + 2, 34 * scale, 2, hexA(tint.accent, 0.22));
+    }
+    cloud(118, 108, 1.1);
+    cloud(526, 86, 1.25);
+    // a fenda do céu, costurada de luz
+    ctx.save();
+    ctx.strokeStyle = tint.accent;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.22;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(452, 0);
+    ctx.lineTo(440, 40);
+    ctx.lineTo(456, 78);
+    ctx.lineTo(446, 118);
+    ctx.lineTo(462, 156);
+    ctx.stroke();
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = "#ffeec2";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    // torres partidas
+    art.rect(ctx, 146, 240, 26, 62, ink);
+    art.rect(ctx, 140, 232, 38, 10, ink);
+    art.rect(ctx, 468, 252, 22, 50, ink);
+    art.rect(ctx, 462, 244, 34, 10, ink);
+    // penas subindo
+    const rnd = art.rng(23);
+    for (let i = 0; i < 9; i++) {
+      const x = 120 + rnd() * 420 + Math.sin(time * 0.03 + i) * 6;
+      const y = 300 - ((time * 0.5 + i * 47) % 260);
+      ctx.save();
+      ctx.globalAlpha = 0.45 + Math.sin(time * 0.05 + i) * 0.2;
+      ctx.fillStyle = "#fff0c8";
+      ctx.fillRect(x, y, 1, 4);
+      ctx.fillRect(x - 2, y + 1, 2, 1);
+      ctx.fillRect(x + 1, y + 2, 2, 1);
+      ctx.restore();
+    }
+  }
+
+  function realmFinale(ctx, time) {
+    const accents = [];
+    for (const key in FREE_TINTS) accents.push(FREE_TINTS[key].accent);
+    // um estandarte para cada reino
+    for (let i = 0; i < 10; i++) {
+      const x = 132 + i * 42;
+      const base = 298 + Math.sin(i * 1.2) * 4;
+      const h = 22 + (i % 3) * 7;
+      art.rect(ctx, x, base - h, 2, h, "#1a1218");
+      const wave = Math.sin(time * 0.08 + i) * 2;
+      freePoly(ctx, [x + 2, base - h, x + 18 + wave, base - h + 4, x + 2, base - h + 9], accents[i]);
+    }
+    for (let i = 0; i < 3; i++) {
+      freeBird(ctx, 232 + i * 88, 176 + i * 16, time + i * 30, "#2a2028");
+    }
+  }
+
+  function drawFreeRealms(ctx, time, cut) {
+    const levels = (TP.DATA && TP.DATA.LEVELS) || [];
+    const per = cut && cut.per ? cut.per : 64;
+    const finale = cut && cut.finale ? cut.finale : 150;
+    const t = cut ? cut.t : 0;
+    const total = levels.length * per;
+    const inFinale = t >= total;
+    const index = inFinale ? levels.length - 1 : Math.min(levels.length - 1, Math.floor(t / per));
+    const local = inFinale ? t - total : t - index * per;
+    const def = levels[index];
+    const theme = def ? def.theme : "celestial";
+    const tint = FREE_TINTS[theme] || FREE_TINTS.celestial;
+    const duration = inFinale ? finale : per;
+    const progress = clamp01(t / Math.max(1, total + finale));
+
+    // céu do amanhecer
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, tint.top);
+    sky.addColorStop(0.52, tint.mid);
+    sky.addColorStop(1, tint.low);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // estrelas que se apagam
+    const starFade = 1 - progress;
+    if (starFade > 0.02) {
+      const rnd = art.rng(77);
+      for (let i = 0; i < 44; i++) {
+        ctx.globalAlpha = (0.12 + rnd() * 0.35) * starFade;
+        ctx.fillStyle = "#e6dfc4";
+        ctx.fillRect(Math.round(rnd() * W), Math.round(rnd() * 170), 1, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // sol nascendo
+    const sunY = Math.max(258 - progress * 126, 156);
+    const halo = ctx.createRadialGradient(320, sunY, 18, 320, sunY, 112);
+    halo.addColorStop(0, hexA(tint.accent, 0.34));
+    halo.addColorStop(0.45, hexA(tint.accent, 0.16));
+    halo.addColorStop(1, hexA(tint.accent, 0));
+    ctx.fillStyle = halo;
+    ctx.fillRect(190, sunY - 120, 260, 240);
+    art.pixelCircle(ctx, 320, sunY, 36, "#ffe9b8");
+    art.pixelCircle(ctx, 320, sunY, 29, "#fff2cf");
+
+    // chão
+    freeGround(ctx, tint.accent);
+
+    // a cena
+    if (inFinale) realmFinale(ctx, time);
+    else drawFreeRealm(ctx, theme, time, tint);
+
+    // legendas
+    const fadeIn = Math.min(1, local / 7);
+    const fadeOut = Math.min(1, (duration - local) / 8);
+    const capA = Math.max(0, Math.min(fadeIn, fadeOut));
+    if (capA > 0.01) freeCaptionShade(ctx);
+    if (inFinale) {
+      freeFinaleCaption(ctx, tint, Math.min(1, local / 26));
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, local / 40);
+      ctx.textAlign = "center";
+      ctx.font = "10px 'Courier New', monospace";
+      ctx.fillStyle = "rgba(255,240,200,.8)";
+      ctx.fillText("O sol nasce para todos.", 320, 328);
+      ctx.globalAlpha *= 0.66;
+      ctx.fillStyle = "rgba(255,240,200,.7)";
+      ctx.fillText("enter para continuar", 320, 346);
+      ctx.restore();
+    } else {
+      freeCaption(ctx, def, tint, capA);
+    }
+
+    // dissolução entre as cenas
+    const dark = Math.max(0, 1 - Math.min(fadeIn, fadeOut));
+    if (dark > 0.01) {
+      ctx.fillStyle = "rgba(10,7,9," + (dark * 0.92) + ")";
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    vignette(ctx, 0.5);
+  }
+
+  function clamp01(v) {
+    return v < 0 ? 0 : v > 1 ? 1 : v;
   }
 
   function vignette(ctx, strength) {
