@@ -1507,6 +1507,89 @@ body.camp-mode:not(.enchant-mode) .toast-layer { display: none; }
 .level-skip:hover { border-color: var(--gold); color: var(--gold-bright); }
 .level-skip span { font-size: 1.35em; vertical-align: -1px; }
 @keyframes levelCardIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ============================================================
+   PRIMEIROS PASSOS
+   ============================================================ */
+.tutorial-card {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(8px, 2vw, 24px);
+  overflow: auto;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(12, 16, 11, .84), rgba(3, 4, 3, .95)),
+    rgba(3, 4, 3, .82);
+  backdrop-filter: blur(2px);
+  animation: tutorialIn .24s ease both;
+}
+@keyframes tutorialIn { from { opacity: 0; } to { opacity: 1; } }
+.tutorial-box {
+  width: min(94%, 700px);
+  max-height: 96%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(18, 21, 16, .97), rgba(8, 10, 8, .98));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .72), inset 0 1px 0 rgba(255, 238, 196, .06);
+  padding: clamp(13px, 2.4vw, 28px);
+  text-align: center;
+}
+.tutorial-box .kicker { margin-bottom: 6px; }
+.tutorial-box h2 {
+  margin: 0 0 6px;
+  color: var(--gold-bright);
+  font-size: clamp(18px, 3vw, 34px);
+  letter-spacing: .05em;
+  text-shadow: 0 0 30px rgba(216, 176, 106, .14);
+}
+.tutorial-sub { margin: 0 0 clamp(11px, 2vw, 20px); color: var(--muted); font-size: clamp(8px, .95vw, 12px); }
+.tutorial-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(7px, 1.2vw, 14px); }
+.tutorial-key {
+  border: 1px solid var(--line-soft);
+  background: rgba(10, 13, 10, .62);
+  padding: clamp(9px, 1.4vw, 16px) clamp(6px, 1vw, 12px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.tutorial-caps { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; min-height: 27px; }
+.tutorial-caps kbd {
+  font-size: clamp(9px, 1.05vw, 13px);
+  padding: 3px 6px;
+  color: var(--gold-bright);
+  border-color: rgba(216, 176, 106, .4);
+  background: rgba(216, 176, 106, .07);
+}
+.tutorial-or { color: var(--faint); font-size: clamp(7px, .75vw, 10px); letter-spacing: .08em; }
+.tutorial-key strong { color: var(--gold); font-size: clamp(9px, 1vw, 13px); letter-spacing: .12em; text-transform: uppercase; }
+.tutorial-key small { color: var(--muted); font-size: clamp(7px, .8vw, 10px); line-height: 1.5; }
+.tutorial-touch { margin: clamp(9px, 1.6vw, 16px) 0 0; color: var(--muted); font-size: clamp(8px, .85vw, 11px); }
+.tutorial-touch b { color: var(--gold); font-weight: 400; }
+.tutorial-extra { margin: 7px 0 clamp(11px, 1.8vw, 18px); color: var(--faint); font-size: clamp(7px, .8vw, 10px); letter-spacing: .04em; }
+.tutorial-extra kbd { font-size: .95em; }
+.tutorial-close { min-width: 150px; }
+.tutorial-hint { margin: 8px 0 0; color: var(--faint); font-size: clamp(7px, .72vw, 9px); letter-spacing: .08em; }
+
+@media (max-width: 760px) {
+  .tutorial-grid { grid-template-columns: 1fr; gap: 6px; }
+  .tutorial-key { flex-direction: row; align-items: center; text-align: left; gap: 10px; padding: 7px 10px; }
+  .tutorial-key small { display: none; }
+  .tutorial-caps { min-height: 0; flex: 0 0 auto; justify-content: flex-start; }
+}
+@media (max-height: 470px) {
+  .tutorial-box { padding: 10px 16px; }
+  .tutorial-box h2 { font-size: clamp(14px, 3.4vw, 20px); }
+  .tutorial-sub { margin-bottom: 7px; }
+  .tutorial-key { padding: 6px 8px; gap: 3px; }
+  .tutorial-key small { display: none; }
+  .tutorial-touch { margin-top: 6px; }
+  .tutorial-extra { margin: 5px 0 9px; }
+  .tutorial-hint { display: none; }
+}
 .fade {
   position: absolute;
   inset: 0;

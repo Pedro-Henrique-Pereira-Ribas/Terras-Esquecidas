@@ -56,6 +56,8 @@ A API e as instruções de deploy ficam em [`back/README.md`](back/README.md). O
 
 **Mouse:** clique no canvas para atacar; menus e cartões também respondem ao clique.
 
+O primeiro nível de cada jornada abre com o cartão **Primeiros passos** — andar, pular e atirar/atacar — antes de você assumir o herói. `Enter`, `Espaço`, `E` ou o botão **ENTENDI** fecham o cartão.
+
 **Gamepad (mapeamento padrão):** analógico ou D-pad move, **A** pula, **X** ataca, **B** esquiva, **Y** fala ou abre loja e **Start** pausa. Nos menus, o D-pad navega e **A** confirma.
 
 **Celular:** jogue na horizontal. Em modo retrato, o jogo mostra um aviso para girar o aparelho.

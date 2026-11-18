@@ -92,6 +92,7 @@
       levelCard: q("level-card"), levelNumeral: q("level-card-numeral"),
       levelName: q("level-card-name"), levelSubtitle: q("level-card-subtitle"),
       levelLore: q("level-card-lore"), levelSkip: q("btn-level-skip"),
+      tutorialCard: q("tutorial-card"), tutorialClose: q("btn-tutorial-close"),
       fade: q("fade"), charGrid: q("char-grid"), diffGrid: q("diff-grid"),
       charNext: q("btn-char-next"), charNote: q("char-selected-note"),
       diffStart: q("btn-diff-start"), diffHeroNote: q("diff-hero-note"),
@@ -254,6 +255,12 @@
     q("btn-gameover-quit").addEventListener("click", function () { TP.audio.sfx("click"); call("returnToTitle"); });
 
     q("btn-dialogue-next").addEventListener("click", function () { UI.advanceDialogue(); });
+    if (UI.el.tutorialClose) {
+      UI.el.tutorialClose.addEventListener("click", function () {
+        TP.audio.sfx("click");
+        call("closeTutorial");
+      });
+    }
 
     q("btn-camp-continue").addEventListener("click", function () { TP.audio.sfx("click"); call("campContinue"); });
 
@@ -1392,6 +1399,7 @@
      TELAS
      ============================================================ */
   UI.showScreen = function (id) {
+    if (UI.showTutorial) UI.showTutorial(false);
     SCREEN_IDS.forEach(function (sid) {
       const el = q(sid);
       if (el) el.classList.toggle("active", sid === id);
@@ -1401,6 +1409,7 @@
     UI.clearToasts();
   };
   UI.hideScreens = function () {
+    if (UI.showTutorial) UI.showTutorial(false);
     SCREEN_IDS.forEach(function (sid) {
       const el = q(sid);
       if (el) el.classList.remove("active");
@@ -1754,6 +1763,24 @@
   };
   UI.showLevelCard = UI.showLevelCutscene;
   UI.hideLevelCard = UI.hideLevelCutscene;
+
+  /* ============================================================
+     PRIMEIROS PASSOS
+     ============================================================ */
+  UI.showTutorial = function (show) {
+    if (!UI.el.tutorialCard) return;
+    UI.el.tutorialCard.classList.toggle("hidden", !show);
+    UI.el.tutorialCard.setAttribute("aria-hidden", show ? "false" : "true");
+    if (!show && UI.el.tutorialClose) UI.el.tutorialClose.blur();
+    if (show && UI.el.tutorialClose) {
+      // Só rouba o foco depois que a tecla que abriu o cartão foi solta.
+      setTimeout(function () {
+        if (UI.el.tutorialCard && !UI.el.tutorialCard.classList.contains("hidden")) {
+          UI.el.tutorialClose.focus();
+        }
+      }, 450);
+    }
+  };
 
   /* ============================================================
      ACAMPAMENTO / FORJA

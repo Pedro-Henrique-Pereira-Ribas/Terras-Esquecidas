@@ -31,7 +31,8 @@
     enchantNpc: null,
     deathTimer: 0,
     mapCutscene: null,
-    freeRealms: null
+    freeRealms: null,
+    tutorial: null
   };
   TP.state = state;
 
@@ -182,6 +183,7 @@
     continueToAct2: continueToAct2,
     chooseCharacterAfterAct2: chooseCharacterAfterAct2,
     skipLevelCutscene: skipLevelCutscene,
+    closeTutorial: closeTutorial,
     newJourney: newJourney
   };
   TP.game = G;
@@ -231,6 +233,8 @@
       updateDying();
     } else if (state.mode === "mapCutscene") {
       updateMapCutscene();
+    } else if (state.mode === "tutorial") {
+      updateTutorial();
     } else if (state.mode === "freeRealms") {
       updateFreeRealms();
     } else if (state.mode === "cutscene") {
@@ -249,7 +253,7 @@
       }
     }
 
-    if (state.level && state.mode !== "camp" && state.mode !== "enchant" && state.mode !== "ending" && state.mode !== "endingText" && state.mode !== "title" && state.mode !== "mapCutscene" && state.mode !== "freeRealms") {
+    if (state.level && state.mode !== "camp" && state.mode !== "enchant" && state.mode !== "ending" && state.mode !== "endingText" && state.mode !== "title" && state.mode !== "mapCutscene" && state.mode !== "freeRealms" && state.mode !== "tutorial") {
       if (state.mode === "playing") TP.ui.setHUD({ player: state.player, run: state.run, level: state.level });
       else TP.ui.setHUD({ player: state.player, run: state.run, level: state.level });
     }
@@ -281,6 +285,7 @@
     state.endingTone = "dark";
     state.mapCutscene = null;
     state.freeRealms = null;
+    state.tutorial = null;
     state.camera.x = 0;
     state.camera.shake = 0;
     TP.ui.showHUD(false);
@@ -447,6 +452,8 @@
     TP.ui.showGameOver(false);
     TP.ui.hideDialogue(false);
     TP.ui.hideLevelCutscene();
+    state.tutorial = null;
+    TP.ui.showTutorial(false);
     TP.ui.invalidateHUD();
     TP.audio.startTheme(index);
     document.body.classList.add("playing");
@@ -488,10 +495,15 @@
     const lines = formatLines(level.def.intro, run);
     TP.ui.showDialogue(lines, function () {
       if (!state.level || state.level.token !== cut.token) return;
-      state.mode = "playing";
-      TP.ui.showTouch(true);
       TP.ui.hideDialogue(false);
+      if (run.levelIndex === 0) showTutorial();
+      else startPlaying();
     });
+  }
+
+  function startPlaying() {
+    state.mode = "playing";
+    TP.ui.showTouch(true);
   }
 
   function skipLevelCutscene() {
@@ -511,6 +523,35 @@
     const eased = 0.5 - Math.cos(Math.PI * p) / 2;
     state.camera.x = cut.from + (cut.to - cut.from) * eased;
     if (cut.t >= cut.duration) finishMapCutscene();
+  }
+
+  /* ============================================================
+     PRIMEIROS PASSOS — tutorial da primeira fase
+     ============================================================ */
+  function showTutorial() {
+    if (!state.level) return;
+    state.mode = "tutorial";
+    state.tutorial = { t: 0 };
+    TP.ui.showHUD(false);
+    TP.ui.showTouch(false);
+    TP.ui.showTutorial(true);
+  }
+
+  function updateTutorial() {
+    const tut = state.tutorial;
+    if (!tut) { closeTutorial(); return; }
+    tut.t++;
+    // O Enter que fechou o diálogo do mestre ainda está no mesmo quadro:
+    // ignore os primeiros instantes para não fechar o cartão sem querer.
+    if (tut.t > 14 && (TP.input.advancePressed || TP.input.pausePressed)) closeTutorial();
+  }
+
+  function closeTutorial() {
+    if (state.mode !== "tutorial") return;
+    state.tutorial = null;
+    TP.ui.showTutorial(false);
+    TP.ui.showHUD(true);
+    startPlaying();
   }
 
   function formatLines(lines, run) {
