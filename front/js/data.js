@@ -471,11 +471,12 @@
     pickaxe: {
       name: "Picareta", icon: "pickaxe", ranged: true, range: 0,
       verb: "arremesso", attackLine: "A pedra cede.", projectileSpeed: 8.2,
-      rangeLabel: "Médio",
-      /* Média distância: o minerador arremessa a picareta. Dano cheio na
-         faixa ideal, menor colado no alvo e longe demais. */
+      rangeLabel: "Curto",
+      /* Curta distância: o minerador arremessa a picareta. O arremesso
+         morre logo depois da faixa ideal; dano cheio no meio, menor
+         colado no alvo e no limite do braço. */
       falloff: {
-        mode: "medium", near: 55, idealMin: 120, idealMax: 250, far: 380,
+        mode: "medium", near: 55, idealMin: 120, idealMax: 200, far: 260,
         nearMul: 0.65, idealMul: 1.05, farMul: 0.55
       }
     },

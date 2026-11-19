@@ -1661,7 +1661,7 @@
       x: originX, y: originY, vx: vx, vy: vy,
       kind: isBow ? "arrow" : (isPick ? "pickaxe" : "spell"), owner: "player",
       damage: playerDamage(p), r: isBow ? 4 : (isPick ? 9 : 6),
-      life: isBow ? 80 : (isPick ? 48 : 100), maxLife: isBow ? 80 : (isPick ? 48 : 100),
+      life: isBow ? 80 : (isPick ? 30 : 100), maxLife: isBow ? 80 : (isPick ? 30 : 100),
       color: isBow
         ? "#e0c47d"
         : (isPick
