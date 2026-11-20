@@ -1503,6 +1503,166 @@
     }
   ];
 
+  /* ============================================================
+     DIMENSÕES DOS CHEFES
+     Cada chefe abre um portal para uma sala fixa de 640x360, sem
+     câmera. A mecânica muda a luta; o cenário muda o jeito de
+     olhar para ela. O acampamento depois da vitória acontece com
+     o nome e a fala próprios da dimensão.
+     ============================================================ */
+  const DIMENSIONS = {
+    colosso: {
+      name: "Ruínas Antigas",
+      sub: "O coração da pedra que se recusa a cair",
+      theme: "ruins",
+      mechanicHint: "Quebre as três placas de pedra para expor o Colosso.",
+      bossX: 476,
+      platforms: [{ x: 96, y: 244, w: 84 }, { x: 460, y: 244, w: 84 }, { x: 278, y: 184, w: 84 }],
+      lore: "O portal não levou você a outro lugar. Levou você para dentro: a ruína que ainda respira sob as próprias pedras.",
+      outro: [
+        "Pedro: Aqui dentro, não havia céu para o Colosso fingir que era só uma muralha.",
+        "Pedro: A última placa caiu. O que restou foi um desenho de criança, antigo demais para ter nome."
+      ],
+      campName: "Coração da Ruína",
+      campSpeech: "A ruína inteira cabia numa sala. Agora você sabe o que ela guardava: uma promessa de pedra que não queria mais cair."
+    },
+    vulto: {
+      name: "Trilha Perdida",
+      sub: "O bosque onde cada sombra aprendeu a falar",
+      theme: "forest",
+      mechanicHint: "Os clones ferem, mas só o Vulto verdadeiro sangra.",
+      bossX: 488,
+      platforms: [{ x: 120, y: 240, w: 92 }, { x: 428, y: 240, w: 92 }, { x: 278, y: 176, w: 84 }],
+      lore: "A trilha não existe no mapa. Ela existe na memória de quem se perdeu — e agora você está dentro dela.",
+      outro: [
+        "Pedro: Os clones sumiram. Só havia uma voz no fim, e ela não pediu para ficar.",
+        "Pedro: A clareira está quieta. É o som mais alto que a floresta já fez."
+      ],
+      campName: "Clareira dos Sussurros",
+      campSpeech: "A floresta ficou do lado de fora. Aqui dentro, até o silêncio tem folhas."
+    },
+    corvo: {
+      name: "Serra Sombria",
+      sub: "O alto onde o vento cobra pedágio",
+      theme: "mountain",
+      mechanicHint: "O vento empurra sem parar. Abrigue-se atrás das pedras.",
+      bossX: 470,
+      platforms: [{ x: 108, y: 238, w: 90 }, { x: 442, y: 238, w: 90 }, { x: 270, y: 172, w: 96 }],
+      lore: "O portal se abriu no ar. Atrás dele, a serra não tem chão: tem vento, pedra e um rei que nunca desceu.",
+      outro: [
+        "Pedro: O vento parou de empurrar. Até ele pareceu aliviado.",
+        "Pedro: Uma pena cinzenta caiu no chão. Não pesa nada. Você vai levar mesmo assim."
+      ],
+      campName: "Ninho do Vale",
+      campSpeech: "O vento ainda lembra do seu nome. Sente-se de costas para ele."
+    },
+    ferrugem: {
+      name: "Mina Enferrujada",
+      sub: "A galeria onde os ímãs ainda procuram um coração",
+      theme: "mine",
+      mechanicHint: "As âncoras magnéticas puxam você. Resista ao puxão.",
+      bossX: 470,
+      platforms: [{ x: 120, y: 244, w: 92 }, { x: 430, y: 244, w: 92 }, { x: 278, y: 184, w: 84 }],
+      lore: "A mina não termina. Ela se dobra para dentro, como um túnel que aprendeu a morder a própria cauda.",
+      outro: [
+        "Pedro: As âncoras soltaram. Pela primeira vez, a máquina não estava segurando ninguém.",
+        "Pedro: O núcleo apagou. O eco que sobrou parece um suspiro."
+      ],
+      campName: "Câmara do Núcleo",
+      campSpeech: "A ferrugem não sai da roupa. Mas o silêncio da máquina, sim."
+    },
+    rei: {
+      name: "Última Fronteira",
+      sub: "O trono que só existe quando você olha",
+      theme: "frontier",
+      mechanicHint: "O anel de fogo se fecha. Fique perto do centro.",
+      bossX: 488,
+      platforms: [{ x: 110, y: 244, w: 86 }, { x: 444, y: 244, w: 86 }, { x: 278, y: 178, w: 84 }],
+      lore: "A fronteira não é um lugar. É a última decisão que você ainda pode desfazer.",
+      outro: [
+        "Pedro: O trono ficou vazio. Não porque você o venceu — porque ele finalmente deixou de esperar.",
+        "Pedro: Respire. A escolha ainda é sua."
+      ],
+      campName: "A Última Fronteira",
+      campSpeech: "A coroa pesa até quando está no chão."
+    },
+    titao: {
+      name: "Fábrica Abandonada",
+      sub: "A linha de montagem que ninguém mandou parar",
+      theme: "forge",
+      mechanicHint: "Os pistões esmagam. Golpeie o núcleo quando ele abrir.",
+      bossX: 472,
+      platforms: [{ x: 112, y: 240, w: 86 }, { x: 442, y: 240, w: 86 }, { x: 270, y: 172, w: 96 }],
+      lore: "A forja por dentro não é quente. É paciente. As máquinas esperaram séculos pelo próximo pedido.",
+      outro: [
+        "Pedro: O núcleo fechou para sempre. Nenhuma engrenagem pareceu triste.",
+        "Pedro: A bigorna está vazia. Pela primeira vez, isso é uma boa notícia."
+      ],
+      campName: "Salão da Bigorna",
+      campSpeech: "A fábrica ainda estala. O turno acabou, mas o calor não recebeu o aviso."
+    },
+    guardiao: {
+      name: "Cripta dos Antigos",
+      sub: "O salão onde a pedra ainda reza por um nome",
+      theme: "temple",
+      mechanicHint: "O escudo cobre a frente. Ataque pelas costas.",
+      bossX: 480,
+      platforms: [{ x: 104, y: 244, w: 82 }, { x: 454, y: 244, w: 82 }, { x: 278, y: 180, w: 84 }],
+      lore: "A cripta não guarda corpos. Guarda nomes que ninguém teve coragem de pronunciar até o fim.",
+      outro: [
+        "Pedro: A pedra se ajoelhou. Não para você — para o nome que finalmente pôde partir.",
+        "Pedro: O escudo rachou. Atrás dele, havia só um guardião cansado."
+      ],
+      campName: "Altar da Cripta",
+      campSpeech: "A cripta fica em silêncio quando você para. Até as preces pedem licença."
+    },
+    farao: {
+      name: "Deserto Esquecido",
+      sub: "A tumba onde o sol foi enterrado vivo",
+      theme: "desert",
+      mechanicHint: "O Faraó se move entre os espelhos. Acerte quando ele reaparecer.",
+      bossX: 476,
+      platforms: [{ x: 110, y: 242, w: 88 }, { x: 444, y: 242, w: 88 }, { x: 274, y: 178, w: 88 }],
+      lore: "O deserto dentro do portal é feito de vidro moído: cada grão guarda um pedaço do sol que o Faraó mandou enterrar.",
+      outro: [
+        "Pedro: Os espelhos ficaram escuros. O Faraó não estava em nenhum deles.",
+        "Pedro: A areia parou de se mexer. É o mais perto de um amanhecer que este lugar já chegou."
+      ],
+      campName: "Câmara de Vidro",
+      campSpeech: "A areia não esfria. Você senta mesmo assim."
+    },
+    imperador: {
+      name: "Fortaleza do Caos",
+      sub: "O trono vazio no centro do que não foi escolhido",
+      theme: "void",
+      mechanicHint: "Os portais ligam as pontas da arena. Use-os para encurtar a distância.",
+      bossX: 480,
+      platforms: [{ x: 136, y: 242, w: 82 }, { x: 422, y: 242, w: 82 }],
+      lore: "A fortaleza não foi construída. Foi escolhida — entre todas as coisas que o Reino podia ter sido e não foi.",
+      outro: [
+        "Pedro: O trono continua vazio. Agora isso parece uma resposta, não uma ameaça.",
+        "Pedro: A sua voz não voltou. Talvez o vazio tenha entendido."
+      ],
+      campName: "Trono Sem Nome",
+      campSpeech: "O vazio não esfria. Ele apenas espera você decidir."
+    },
+    arcanjo: {
+      name: "Ilhas Celestiais",
+      sub: "O último pedaço de céu que ainda tem dono",
+      theme: "celestial",
+      mechanicHint: "Derrube as duas asas para trazer o Arcanjo ao chão.",
+      bossX: 468,
+      platforms: [{ x: 112, y: 238, w: 88 }, { x: 440, y: 238, w: 88 }, { x: 272, y: 176, w: 96 }],
+      lore: "As ilhas não flutuam. Elas caem devagar, e o Arcanjo passou séculos fingindo que isso era voar.",
+      outro: [
+        "Pedro: As duas asas estão no chão. O céu ficou grande demais para caber em um dono.",
+        "Pedro: Olhe para cima. Não há mais nada lá — e isso é uma promessa."
+      ],
+      campName: "Ilha da Última Asa",
+      campSpeech: "O céu não cobra entrada. Só pede que você não olhe para baixo."
+    }
+  };
+
   const ENDINGS = {
     crown: {
       title: "O PESO DO OURO",
@@ -1560,6 +1720,6 @@
 
   TP.DATA = {
     RARITIES, CHARACTERS, OUTFITS, WEAPON_CLASSES, WEAPONS, DIFFICULTIES,
-    BOSSES, MEMORIES, QUESTS, ENCHANTMENTS, MERCHANTS, LEVELS, ENDINGS
+    BOSSES, MEMORIES, QUESTS, ENCHANTMENTS, MERCHANTS, LEVELS, DIMENSIONS, ENDINGS
   };
 })();

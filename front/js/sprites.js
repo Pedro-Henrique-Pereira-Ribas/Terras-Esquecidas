@@ -795,7 +795,7 @@
   /* ============================================================
      CHEFES
      ============================================================ */
-  S.drawBoss = function (ctx, b, time) {
+  S.drawBoss = function (ctx, b, time, alpha) {
     if (b.dead && b.deathTimer > 100) return;
     if (!b.cfg.flying) art.shadow(ctx, b.x + b.w / 2, TP.art.GROUND_Y + 2, b.w * 0.52, 0.35);
     ctx.save();
@@ -804,6 +804,7 @@
     ctx.rotate(tilt);
     if (b.facing < 0 && !b.cfg.flying) ctx.scale(-1, 1);
     if (b.flash > 0) ctx.globalAlpha = 0.78 + Math.random() * 0.2;
+    if (alpha != null) ctx.globalAlpha = alpha;
     if (b.key === "colosso") drawColosso(ctx, b, time);
     else if (b.key === "vulto") drawVulto(ctx, b, time);
     else if (b.key === "corvo") drawCorvo(ctx, b, time);
@@ -1672,6 +1673,89 @@
       ctx.stroke();
     }
     ctx.restore();
+  };
+
+  /* ============================================================
+     PORTAL E RETRATO DE CHEFE
+     ============================================================ */
+  S.drawBossPortal = function (ctx, portal, time) {
+    if (!portal) return;
+    const x = portal.x + (portal.w || 60) / 2;
+    const y = portal.y + (portal.h || 90) / 2;
+    const w = portal.w || 60;
+    const h = portal.h || 90;
+    const color = portal.color || "#ff7d5c";
+    const t = portal.t == null ? time : portal.t;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    // anel externo pulsante
+    const pulse = 1 + Math.sin(t * 0.05) * 0.12;
+    ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * pulse * 0.62, h * pulse * 0.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // anel interno
+    ctx.globalAlpha = 0.75;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.42, h * 0.38, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // runas girando
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = color;
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 + t * 0.02;
+      const r = w * 0.5;
+      ctx.fillRect(Math.cos(a) * r - 2, Math.sin(a) * r * 0.55 - 2, 4, 4);
+    }
+    // brilho central
+    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, w * 0.45);
+    grad.addColorStop(0, "rgba(255,255,255,.35)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.45, h * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  S.bossPortrait = function (bossKey) {
+    const cfg = TP.DATA.BOSSES && TP.DATA.BOSSES[bossKey];
+    if (!cfg) return null;
+    const key = "boss:" + bossKey;
+    if (S.bossPortraitCache && S.bossPortraitCache[key]) return S.bossPortraitCache[key];
+    const c = document.createElement("canvas");
+    c.width = 96; c.height = 96;
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    const pal = cfg.colors || {};
+    const glow = pal.glow || pal.eye || "#d8b06a";
+    ctx.fillStyle = "#0f0c0e";
+    ctx.fillRect(0, 0, 96, 96);
+    ctx.save();
+    ctx.translate(48, 88);
+    ctx.scale(0.72, 0.72);
+    ctx.globalAlpha = 0.9;
+    art.glow(ctx, 0, -12, 60, glow, 0.25);
+    const fake = {
+      x: -cfg.w / 2, y: -cfg.h, w: cfg.w, h: cfg.h, cfg, key: bossKey,
+      facing: 1, state: "idle", flash: 0, dead: false, anim: 0, timer: 0,
+      phase: 1, armor: 0, coreOpen: false, wingsBroken: false,
+      shieldFlash: 0, summonCount: 0, burn: 0
+    };
+    S.drawBoss(ctx, fake, 0);
+    ctx.restore();
+    // nome pequeno do chefe abaixo do retrato
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 9px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(cfg.name.toUpperCase().slice(0, 10), 48, 88);
+    const url = c.toDataURL("image/png");
+    if (!S.bossPortraitCache) S.bossPortraitCache = {};
+    S.bossPortraitCache[key] = url;
+    return url;
   };
 
   TP.sprites = S;

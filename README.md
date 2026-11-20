@@ -20,6 +20,8 @@ Um jogo de plataforma 2D em pixel art, feito para rodar direto no navegador. Atr
 - **3 mercadores de encantamentos** no Ato II, um em cada uma das três últimas fases. Eles vendem melhorias permanentes de dano e velocidade de ataque para as armas do herói.
 - **Vestiário no acampamento** para comprar roupas e novas paletas para os cinco heróis. As peças são cosméticas, ficam salvas no navegador e, com conta, também no servidor.
 - **Conta online opcional** com nome, chave de 4 dígitos e servidor. O save completo — carteira, roupas, armas e encantamentos — é sincronizado com uma API em TypeScript + Postgres. Dá para jogar como visitante sem criar nada.
+- **Até 5 jornadas nomeadas** por navegador/conta, com **Continuar**, **Nova Jornada** e exclusão. Cada jornada guarda o progresso da corrida; carteira, armário, trajes e encantamentos continuam sendo progresso da conta.
+- **10 dimensões de chefe**: cada chefe provoca, abre um portal e espera do outro lado numa sala fixa de 640 × 360, com cenário e mecânica próprios.
 - **30 memórias** escondidas pelas dez fases. Elas não aumentam seu poder — mudam o que você pode dizer no final.
 - **3 dificuldades** (Raiz, Selva e Ruína) com ajustes reais de dano, vida, velocidade e cura.
 - **5 finais**: três clássicos após o Rei das Cinzas e dois no fim do Ato II, incluindo o final verdadeiro do Arcanjo para quem reunir as 30 memórias.
@@ -33,6 +35,37 @@ O jogo abre direto no título e pode ser jogado como **Visitante**, sem criar co
 O `localStorage` continua sendo usado como cache e como fallback: se o servidor estiver fora ou demorar demais, o jogo avisa e permite criar/entrar com uma conta local, sem perder o que já estava no navegador. Para voltar depois, use a aba **Entrar** com o mesmo nome e chave; o botão **Conta** no título permite trocar de perfil ou voltar a jogar sem conta.
 
 Na tela de conta, o botão **TROCAR CHAVE** abre o formulário para trocar a chave de acesso. A chave atual é exigida e, depois da troca, as outras sessões da conta são encerradas.
+
+### Jornadas nomeadas
+
+O caderno guarda **até 5 jornadas** por navegador/conta. No título, **CONTINUAR JORNADA** abre a lista com as jornadas abertas, o herói, a dificuldade, o ato, a fase atual, as memórias e a data. Dá para **continuar**, **excluir** ou criar outra com **Nova Jornada**, que pede um nome (até 24 caracteres).
+
+Cada jornada guarda apenas o que pertence àquela corrida: herói, dificuldade, fase e checkpoint, moedas da corrida, arma equipada e armas da corrida, tarefas, memórias, chefes derrotados, moeda final, forja final e o ponto de retomada — checkpoint, acampamento ou portão da arena. **Carteira, armário, trajes e encantamentos ficam na conta** e valem para todas as jornadas.
+
+Com conta, as jornadas entram no save da nuvem junto com o resto do perfil; como visitante, ficam só no `localStorage`. Ao criar outra jornada a anterior é marcada como concluída; para abrir uma sexta, conclua ou exclua uma das cinco.
+
+### Dimensões dos chefes
+
+Cada chefe continua no fim da fase, mas o confronto real acontece do outro lado de um portal. Ao entrar na arena, o chefe faz a provocação única dele e diz, em maiúsculas:
+
+> **SE TIVER CORAGEM, VENHA ATRÁS DE MIM.**
+
+Então abre o portal e espera lá dentro. A dimensão é uma **sala fixa de 640 × 360, sem rolagem de câmera**, com cenário, acampamento e mecânica próprios. Morrer dentro dela reinicia a luta com a vida cheia; sair da jornada durante o chefe retoma no portão da arena. Vencer abre o acampamento da dimensão e segue para a próxima fase.
+
+| Ato | Dimensão | Chefe | Mecânica |
+| --- | --- | --- | --- |
+| I | Ruínas Antigas | Colosso | Três placas de pedra; quebre as placas para ferir o corpo |
+| I | Trilha Perdida | Vulto | Clones ferem, mas só o Vulto verdadeiro sangra |
+| I | Serra Sombria | Corvo Cinzento | Vento constante empurra; abrigue-se atrás das pedras |
+| I | Mina Enferrujada | Ferrugem | Âncoras magnéticas puxam você; resista ao puxão |
+| I | Última Fronteira | Rei das Cinzas | Anel de fogo se fecha; fique perto do centro |
+| II | Fábrica Abandonada | Titã Mecânico | Pistões esmagam; golpeie o núcleo quando ele abrir |
+| II | Cripta dos Antigos | Guardião Ancestral | Escudo cobre a frente; ataque pelas costas |
+| II | Deserto Esquecido | Faraó Maldito | O Faraó se move entre os espelhos; acerte quando reaparecer |
+| II | Fortaleza do Caos | Imperador do Vazio | Portais ligam as pontas da arena; use-os para encurtar distância |
+| II | Ilhas Celestiais | Arcanjo Caído | Derrube as duas asas para trazer o Arcanjo ao chão |
+
+A forja final do Rei acontece dentro da dimensão dele. Se você sair nesse ponto, a jornada retoma no portão da arena com a segunda fase liberada.
 
 ### Painel de administração
 
@@ -157,7 +190,8 @@ front/                # site estático servido pelo backend
   css/style.css       # identidade visual e responsividade
   js/config.js        # URL da API e tempo de timeout do cliente
   js/api.js           # cliente HTTP de contas, sessão e saves
-  js/data.js          # heróis, armas, chefes, memórias, encantamentos e fases
+  js/journeys.js      # armazenamento puro das até 5 jornadas nomeadas
+  js/data.js          # heróis, armas, chefes, dimensões, memórias, encantamentos e fases
   js/game.js          # fluxo da jornada, combate, camp, mercadores, drops e finais
   js/ui.js            # telas, HUD, conta, loja de encantamentos, cartões e diálogos
   js/art.js           # retratos, ícones de encantamento e arte procedural

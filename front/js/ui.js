@@ -32,6 +32,11 @@
     accountTab: "create",
     serverChoice: "Reino Sem Nome",
     serverCustom: "",
+    journeyNameOpen: false,
+    pendingJourneyDelete: null,
+    pendingJourneyDeleteTimer: null,
+    dimensionTimer: null,
+    dimensionOutTimer: null,
     cloud: {
       enabled: false,
       ready: false,
@@ -46,8 +51,9 @@
   };
   TP.ui = UI;
 
-  const SCREEN_IDS = ["screen-account", "screen-title", "screen-characters", "screen-difficulty", "screen-how",
-    "screen-camp", "screen-enchant", "screen-pause", "screen-journal", "screen-gameover", "screen-ending"];
+  const SCREEN_IDS = ["screen-account", "screen-title", "screen-characters", "screen-difficulty", "screen-journeys",
+    "screen-journey-name", "screen-how", "screen-camp", "screen-enchant", "screen-pause", "screen-journal",
+    "screen-gameover", "screen-ending"];
   const ACCOUNT_KEY = "terraPerdida.accounts.v1";
   const SESSION_KEY = "terraPerdida.session.v1";
   const WARDROBE_KEY = "terraPerdida.wardrobe.v1";
@@ -143,7 +149,16 @@
       titleAccount: q("title-account"), titleAccountName: q("title-account-name"),
       titleAccountServer: q("title-account-server"), titleAccountAvatar: q("title-account-avatar"),
       titleAccountButton: q("btn-title-account"), pauseAccount: q("pause-account"),
-      accountScreen: q("screen-account")
+      accountScreen: q("screen-account"),
+      continueBtn: q("btn-continue"), titleJourneyNote: q("title-journey-note"), startBtn: q("btn-start"),
+      journeyList: q("journey-list"), journeysCount: q("journeys-count"),
+      journeysNote: q("journeys-note"), journeysNew: q("btn-journeys-new"),
+      journeyNameForm: q("journey-name-form"), journeyNameInput: q("journey-name-input"),
+      journeyNamePreview: q("journey-name-preview"), journeyNameError: q("journey-name-error"),
+      pauseJourney: q("pause-journey"), journalJourney: q("journal-journey"),
+      dimensionCard: q("dimension-card"), dimensionKicker: q("dimension-kicker"),
+      dimensionName: q("dimension-name"), dimensionSub: q("dimension-sub"),
+      dimensionMechanic: q("dimension-mechanic")
     };
 
     // Retratos de Pedro via data URL gerada pelo canvas.
@@ -179,13 +194,51 @@
 
   function bindButtons() {
     q("btn-start").addEventListener("click", function () { TP.audio.sfx("click"); call("showCharacters"); });
+    q("btn-continue").addEventListener("click", function () { TP.audio.sfx("click"); call("showJourneys"); });
+    q("btn-journeys-back").addEventListener("click", function () { TP.audio.sfx("click"); call("showTitle"); });
+    q("btn-journeys-new").addEventListener("click", function () { TP.audio.sfx("click"); call("showCharacters"); });
+    q("btn-journey-name-back").addEventListener("click", function () { TP.audio.sfx("click"); call("showDifficulty"); });
+    UI.el.journeyNameForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      TP.audio.sfx("click");
+      call("confirmJourneyName", UI.el.journeyNameInput.value);
+    });
+    UI.el.journeyList.addEventListener("click", function (e) {
+      const cont = e.target.closest("[data-journey-continue]");
+      if (cont) {
+        TP.audio.sfx("click");
+        call("continueJourney", cont.getAttribute("data-journey-continue"));
+        return;
+      }
+      const del = e.target.closest("[data-journey-delete]");
+      if (!del) return;
+      TP.audio.sfx("click");
+      const id = del.getAttribute("data-journey-delete");
+      if (UI.pendingJourneyDelete === id) {
+        UI.pendingJourneyDelete = null;
+        clearTimeout(UI.pendingJourneyDeleteTimer);
+        UI.pendingJourneyDeleteTimer = null;
+        call("deleteJourney", id);
+        UI.renderJourneyList();
+        UI.refreshJourneyButtons();
+      } else {
+        UI.pendingJourneyDelete = id;
+        clearTimeout(UI.pendingJourneyDeleteTimer);
+        UI.pendingJourneyDeleteTimer = setTimeout(function () {
+          UI.pendingJourneyDelete = null;
+          UI.pendingJourneyDeleteTimer = null;
+          if (document.getElementById("screen-journeys").classList.contains("active")) UI.renderJourneyList();
+        }, 3600);
+        UI.renderJourneyList();
+      }
+    });
     q("btn-how").addEventListener("click", function () { TP.audio.sfx("click"); call("showHow"); });
     q("btn-how-close").addEventListener("click", function () { TP.audio.sfx("click"); call("showTitle"); });
     q("btn-how-back").addEventListener("click", function () { TP.audio.sfx("click"); call("showTitle"); });
     q("btn-char-back").addEventListener("click", function () { TP.audio.sfx("click"); call("showTitle"); });
     q("btn-diff-back").addEventListener("click", function () { TP.audio.sfx("click"); call("showCharacters"); });
     q("btn-char-next").addEventListener("click", function () { TP.audio.sfx("click"); call("showDifficulty"); });
-    q("btn-diff-start").addEventListener("click", function () { TP.audio.sfx("click"); call("beginJourney"); });
+    q("btn-diff-start").addEventListener("click", function () { TP.audio.sfx("click"); call("showJourneyName"); });
 
     q("btn-title-sound").addEventListener("click", function () { toggleSound(); });
     q("btn-sound").addEventListener("click", function () { toggleSound(); });
@@ -518,6 +571,11 @@
       loadArmory();
       loadWallet();
       loadEnchantments();
+      if (TP.journeys) TP.journeys.clear();
+      UI.journeyContext = null;
+      if (UI.el.pauseJourney) UI.el.pauseJourney.innerHTML = "";
+      if (UI.el.journalJourney) UI.el.journalJourney.innerHTML = "";
+      if (UI.refreshJourneyButtons) UI.refreshJourneyButtons();
       if (UI.cloud) UI.cloud.progress = {};
       if (typeof rebuildCharacterCards === "function") rebuildCharacterCards();
     } finally {
@@ -719,6 +777,7 @@
     if (save.armory && typeof save.armory === "object" && Object.keys(save.armory).length) return true;
     if (save.enchantments && typeof save.enchantments === "object" && Object.keys(save.enchantments).length) return true;
     if (save.progress && typeof save.progress === "object" && Object.keys(save.progress).length) return true;
+    if (Array.isArray(save.journeys) && save.journeys.length) return true;
     return false;
   }
   function exportSave() {
@@ -728,7 +787,9 @@
       wardrobe: UI.wardrobe,
       armory: UI.armory,
       enchantments: UI.enchantments,
-      progress: (UI.cloud && UI.cloud.progress) || {}
+      progress: (UI.cloud && UI.cloud.progress) || {},
+      journeys: TP.journeys ? TP.journeys.list() : [],
+      activeJourneyId: TP.journeys ? TP.journeys.exportStore().activeId : null
     };
   }
   /**
@@ -786,12 +847,20 @@
       loadArmory();
       loadWallet();
       loadEnchantments();
+      if (TP.journeys) {
+        TP.journeys.replaceAll(save.journeys || []);
+        if (save.activeJourneyId) TP.journeys.setActive(save.activeJourneyId);
+      }
       rebuildCharacterCards();
+      if (UI.refreshJourneyButtons) UI.refreshJourneyButtons();
       UI.cloud.dirty = false;
     } finally {
       UI.cloud.applying = false;
     }
   }
+  UI.journeyChanged = function () {
+    scheduleCloudSave();
+  };
   function scheduleCloudSave() {
     if (!cloudEnabled() || !UI.cloud.ready || !TP.api.token || UI.cloud.applying) return;
     UI.cloud.dirty = true;
@@ -1400,6 +1469,7 @@
      ============================================================ */
   UI.showScreen = function (id) {
     if (UI.showTutorial) UI.showTutorial(false);
+    if (id !== "screen-journey-name") UI.journeyNameOpen = false;
     SCREEN_IDS.forEach(function (sid) {
       const el = q(sid);
       if (el) el.classList.toggle("active", sid === id);
@@ -1467,7 +1537,9 @@
     UI.el.weaponName.textContent = p.weapon.name;
     UI.el.weaponRarity.textContent = p.weapon.rarityLabel;
     UI.el.weaponRarity.className = "rarity-text " + p.weapon.rarity;
-    UI.el.phase.textContent = level.def.numeral + " · " + level.def.name;
+    UI.el.phase.textContent = level.isDimension
+      ? "DIMENSÃO · " + level.dimension.name
+      : level.def.numeral + " · " + level.def.name;
     UI.el.memories.textContent = run.memories + " / " + (run.memoryGoal || (run.act === 2 ? 30 : 15)) + " memórias";
     UI.el.coins.textContent = formatCoins(run.coins);
     if (UI.el.hudEnchant) {
@@ -1644,6 +1716,173 @@
       "<strong>" + loadout.char.maxHp + " de vida</strong> · traje <strong>" + esc(loadout.char.outfitName) + "</strong> · " +
       formatCoins(loadout.wallet) + " moedas." +
       (d ? " Dificuldade: <strong>" + esc(d.name + " — " + d.label) + "</strong>." : " Escolha a dificuldade.");
+  };
+
+  /* ============================================================
+     JORNADAS NOMEADAS
+     ============================================================ */
+  function journeyDate(ts) {
+    if (!ts) return "";
+    try {
+      return new Date(ts).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+    } catch (err) { return ""; }
+  }
+
+  UI.refreshJourneyButtons = function () {
+    if (!TP.journeys) return;
+    const store = TP.journeys.exportStore();
+    const open = store.list.filter(function (j) { return !j.completed; });
+    const active = open.find(function (j) { return j.id === store.activeId; }) || open[0] || null;
+    const has = open.length > 0;
+    if (UI.el.continueBtn) {
+      UI.el.continueBtn.classList.toggle("hidden", !has);
+      if (has) UI.el.continueBtn.innerHTML = "CONTINUAR JORNADA <span>›</span>";
+    }
+    if (UI.el.startBtn) {
+      UI.el.startBtn.classList.toggle("btn-ghost", has);
+      UI.el.startBtn.classList.toggle("btn-primary", !has);
+    }
+    if (UI.el.titleJourneyNote) {
+      UI.el.titleJourneyNote.classList.toggle("hidden", !active);
+      if (active) {
+        UI.el.titleJourneyNote.innerHTML = "Jornada ativa · <strong>" + esc(active.name) + "</strong> · " +
+          esc(active.meta.levelName || "Ruínas Antigas") + " · <strong>" +
+          active.meta.memories + "/" + active.meta.memoryGoal + "</strong> memórias";
+      }
+    }
+  };
+
+  UI.showJourneyList = function () {
+    UI.pendingJourneyDelete = null;
+    clearTimeout(UI.pendingJourneyDeleteTimer);
+    UI.pendingJourneyDeleteTimer = null;
+    UI.showScreen("screen-journeys");
+    UI.renderJourneyList();
+    UI.refreshJourneyButtons();
+  };
+
+  UI.renderJourneyList = function () {
+    if (!TP.journeys) return;
+    const store = TP.journeys.exportStore();
+    const list = store.list;
+    if (UI.el.journeysCount) {
+      UI.el.journeysCount.textContent = list.length
+        ? list.length + " de " + TP.journeys.LIMIT + " jornadas guardadas · a mais recente primeiro"
+        : "Nenhuma jornada guardada ainda.";
+    }
+    if (UI.el.journeysNew) UI.el.journeysNew.disabled = list.length >= TP.journeys.LIMIT;
+    if (UI.el.journeysNote) {
+      UI.el.journeysNote.innerHTML = list.length >= TP.journeys.LIMIT
+        ? "O caderno está cheio. Conclua ou exclua uma jornada para abrir outro caminho."
+        : "Cada jornada guarda o próprio caminho: fase, memórias, tarefas, chefes e descansos. Armas, trajes, encantamentos e a carteira continuam com o herói.";
+    }
+    if (!UI.el.journeyList) return;
+    if (!list.length) {
+      UI.el.journeyList.innerHTML = '<div class="journey-empty"><strong>O caderno está em branco.</strong>' +
+        'Comece uma jornada e dê um nome a ela. Quando quiser voltar, ela estará aqui.</div>';
+      return;
+    }
+    UI.el.journeyList.innerHTML = list.map(function (j) {
+      const meta = j.meta || {};
+      const base = TP.DATA.CHARACTERS.find(function (c) { return c.id === meta.charId; });
+      const outfitId = j.run && j.run.outfitId;
+      const hero = base ? (TP.ui.characterWithOutfit ? TP.ui.characterWithOutfit(base, outfitId) : base) : null;
+      const active = j.id === store.activeId;
+      const diff = TP.DATA.DIFFICULTIES.find(function (d) { return d.id === meta.diffId; });
+      const pending = UI.pendingJourneyDelete === j.id;
+      const levelName = meta.levelName || (TP.DATA.LEVELS[meta.levelIndex] && TP.DATA.LEVELS[meta.levelIndex].name) || "Ruínas Antigas";
+      return '<article class="journey-card' + (active ? " active-journey" : "") + (j.completed ? " completed" : "") + '" role="listitem">' +
+        '<div class="journey-card-top">' +
+          '<span class="journey-badge">' + (j.completed ? "CONCLUÍDA" : active ? "ATIVA" : "EM ANDAMENTO") + '</span>' +
+          '<span class="journey-date">' + esc(journeyDate(j.updatedAt)) + '</span>' +
+        '</div>' +
+        '<h3>' + esc(j.name) + '</h3>' +
+        '<p class="journey-hero"><b>' + esc(hero ? hero.name : meta.charName || "Viajante") + '</b> · ' +
+          esc(hero ? hero.classLabel : "Herói") + ' · ' + esc(diff ? diff.name + " — " + diff.label : meta.diffName || "Selva") + '</p>' +
+        '<div class="journey-stats">' +
+          '<span><b>ATO ' + (meta.act === 2 ? "II" : "I") + '</b> · ' + esc(levelName) + '</span>' +
+          '<span><b>' + meta.memories + '</b>/' + meta.memoryGoal + ' memórias</span>' +
+          '<span><b>' + formatCoins(meta.coins || 0) + '</b> moedas</span>' +
+          '<span><b>' + meta.deaths + '</b> queda(s)</span>' +
+        '</div>' +
+        '<div class="journey-actions">' +
+          '<button class="btn btn-primary" type="button" data-journey-continue="' + esc(j.id) + '"' +
+            (j.completed ? " disabled" : "") + '>' + (j.completed ? "CONCLUÍDA" : "CONTINUAR") + '</button>' +
+          '<button class="btn btn-ghost danger" type="button" data-journey-delete="' + esc(j.id) + '">' +
+            (pending ? "CONFIRMAR?" : "EXCLUIR") + '</button>' +
+        '</div>' +
+      '</article>';
+    }).join("");
+  };
+
+  UI.showJourneyName = function () {
+    const c = TP.DATA.CHARACTERS.find(function (x) { return x.id === UI.selectedChar; });
+    const d = TP.DATA.DIFFICULTIES.find(function (x) { return x.id === UI.selectedDiff; });
+    if (!c || !d) return false;
+    UI.journeyNameOpen = true;
+    const loadout = UI.heroLoadout(c.id);
+    const weapon = loadout.weapon;
+    if (UI.el.journeyNamePreview) {
+      UI.el.journeyNamePreview.innerHTML =
+        '<span class="journey-name-preview-tag">' + esc(c.name) + ' · ' + esc(c.classLabel) + '</span><br>' +
+        esc(d.name + " — " + d.label) + ' · <strong>' + loadout.char.maxHp + ' de vida</strong> · ' +
+        esc(weapon.name) + '<br>' +
+        'Armas, trajes e encantamentos ficam com o herói. A jornada guarda o caminho.';
+    }
+    if (UI.el.journeyNameInput) {
+      UI.el.journeyNameInput.value = TP.journeys ? TP.journeys.sanitizeName("", "Jornada de " + c.name) : "Jornada de " + c.name;
+    }
+    if (UI.el.journeyNameError) UI.el.journeyNameError.textContent = "";
+    UI.showScreen("screen-journey-name");
+    setTimeout(function () {
+      if (!UI.journeyNameOpen || !UI.el.journeyNameInput) return;
+      UI.el.journeyNameInput.focus();
+      if (UI.el.journeyNameInput.select) UI.el.journeyNameInput.select();
+    }, 80);
+    return true;
+  };
+
+  UI.setJourneyContext = function (journey) {
+    UI.journeyContext = journey || null;
+    UI.refreshJourneyLabels();
+  };
+
+  UI.refreshJourneyLabels = function () {
+    const j = UI.journeyContext || (TP.journeys ? TP.journeys.active() : null);
+    const html = j ? "Jornada · <strong>" + esc(j.name) + "</strong>" : "";
+    if (UI.el.pauseJourney) UI.el.pauseJourney.innerHTML = html;
+    if (UI.el.journalJourney) UI.el.journalJourney.innerHTML = html;
+  };
+
+  UI.showDimensionCard = function (dim, bossCfg) {
+    if (!UI.el.dimensionCard) return;
+    clearTimeout(UI.dimensionTimer);
+    clearTimeout(UI.dimensionOutTimer);
+    const token = (UI.dimensionToken || 0) + 1;
+    UI.dimensionToken = token;
+    if (UI.el.dimensionKicker) UI.el.dimensionKicker.textContent = "DIMENSÃO DO CHEFE";
+    if (UI.el.dimensionName) UI.el.dimensionName.textContent = dim.name;
+    if (UI.el.dimensionSub) UI.el.dimensionSub.textContent = dim.sub || ((bossCfg ? bossCfg.name : "O chefe") + " espera do outro lado.");
+    if (UI.el.dimensionMechanic) UI.el.dimensionMechanic.textContent = dim.mechanicHint ? "MECÂNICA · " + dim.mechanicHint : "";
+    UI.el.dimensionCard.classList.remove("hidden", "out");
+    UI.el.dimensionCard.setAttribute("aria-hidden", "false");
+    UI.dimensionTimer = setTimeout(function () {
+      if (UI.dimensionToken !== token) return;
+      UI.hideDimensionCard();
+    }, 3600);
+  };
+
+  UI.hideDimensionCard = function () {
+    if (!UI.el.dimensionCard) return;
+    clearTimeout(UI.dimensionTimer);
+    UI.el.dimensionCard.classList.add("out");
+    const token = UI.dimensionToken;
+    UI.dimensionOutTimer = setTimeout(function () {
+      if (UI.dimensionToken !== token) return;
+      UI.el.dimensionCard.classList.add("hidden");
+      UI.el.dimensionCard.classList.remove("out");
+      UI.el.dimensionCard.setAttribute("aria-hidden", "true");
+    }, 580);
   };
 
   /* ============================================================
@@ -2199,6 +2438,7 @@
           ? "As memórias do Ato II continuam a história. As tarefas de fase pagam moedas a cada jornada."
           : "As memórias não aumentam seu poder. Elas mudam o que você pode dizer no fim. As tarefas de fase pagam moedas.");
     UI.clearToasts();
+    UI.refreshJourneyLabels();
     UI.showScreen("screen-journal");
     UI.updateSoundLabels();
   };

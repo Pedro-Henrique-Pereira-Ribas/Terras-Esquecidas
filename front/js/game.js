@@ -32,7 +32,10 @@
     deathTimer: 0,
     mapCutscene: null,
     freeRealms: null,
-    tutorial: null
+    tutorial: null,
+    journey: null,
+    dimension: null,
+    arenaPending: false
   };
   TP.state = state;
 
@@ -165,6 +168,11 @@
     selectDifficulty: selectDifficulty,
     showHow: showHow,
     beginJourney: beginJourney,
+    showJourneys: showJourneys,
+    showJourneyName: showJourneyName,
+    confirmJourneyName: confirmJourneyName,
+    continueJourney: continueJourney,
+    deleteJourney: deleteJourney,
     togglePause: togglePause,
     openJournal: openJournal,
     restartPhase: restartPhase,
@@ -286,6 +294,9 @@
     state.mapCutscene = null;
     state.freeRealms = null;
     state.tutorial = null;
+    state.journey = null;
+    state.dimension = null;
+    state.arenaPending = false;
     state.camera.x = 0;
     state.camera.shake = 0;
     TP.ui.showHUD(false);
@@ -293,6 +304,8 @@
     TP.ui.showGameOver(false);
     TP.ui.hideDialogue(false);
     TP.ui.hideLevelCutscene();
+    TP.ui.hideDimensionCard();
+    TP.ui.setJourneyContext(null);
     document.body.classList.remove("playing");
   }
 
@@ -313,13 +326,16 @@
     TP.ui.showScreen("screen-title");
     TP.ui.resetEnding();
     TP.ui.refreshCharacterCards();
+    TP.ui.refreshJourneyButtons();
+    TP.ui.setJourneyContext(null);
     TP.ui.updateSoundLabels();
     TP.ui.renderAccountBadge();
     if (TP.audio) TP.audio.startTheme(0);
   }
 
   function showCharacters() {
-    if (state.mode === "title" || state.mode === "characters" || state.mode === "difficulty") {
+    if (state.mode === "title" || state.mode === "characters" || state.mode === "difficulty" ||
+        state.mode === "journeys" || state.mode === "journeyName") {
       state.mode = "characters";
       TP.ui.hideScreens();
       TP.ui.showScreen("screen-characters");
@@ -361,11 +377,254 @@
     TP.ui.showTouch(false);
   }
 
-  function beginJourney() {
+  /* ============================================================
+     JORNADAS NOMEADAS
+     ============================================================ */
+  function clonePlain(value) {
+    if (value == null) return value;
+    try { return JSON.parse(JSON.stringify(value)); }
+    catch (err) { return null; }
+  }
+
+  function journeyMeta(run) {
+    const def = DATA.LEVELS[run.levelIndex] || DATA.LEVELS[0];
+    const act = run.act === 2 || run.levelIndex >= 5 ? 2 : 1;
+    return {
+      charId: run.char.id,
+      charName: run.char.name,
+      diffId: run.diff.id,
+      diffName: run.diff.name,
+      act: act,
+      levelIndex: run.levelIndex,
+      levelName: def.name,
+      memories: run.memories,
+      memoryGoal: act === 2 ? 30 : 15,
+      coins: run.coins,
+      deaths: run.deaths
+    };
+  }
+
+  function journeyResume() {
+    const run = state.run;
+    if (!run) return { type: "checkpoint", levelIndex: 0 };
+    const levelIndex = clamp(run.levelIndex | 0, 0, 9);
+    if (state.dimension || state.arenaPending) return { type: "arena", levelIndex: levelIndex };
+    if (state.mode === "camp" && state.campContext) {
+      return { type: "camp", levelIndex: levelIndex, camp: clonePlain(state.campContext) };
+    }
+    return { type: "checkpoint", levelIndex: levelIndex };
+  }
+
+  function saveJourney() {
+    const run = state.run;
+    const journey = state.journey;
+    if (!run || !journey || !TP.journeys) return null;
+    const snapshot = TP.journeys.snapshotRun(run);
+    if (!snapshot) return null;
+    const next = TP.journeys.upsert({
+      id: journey.id,
+      name: journey.name,
+      createdAt: journey.createdAt,
+      updatedAt: Date.now(),
+      completed: !!journey.completed,
+      meta: journeyMeta(run),
+      run: snapshot,
+      resume: journeyResume()
+    });
+    if (next) {
+      state.journey = next;
+      TP.ui.setJourneyContext(next);
+      TP.ui.refreshJourneyButtons();
+      TP.ui.journeyChanged();
+    }
+    return next;
+  }
+
+  function restoreCampContext(raw) {
+    const ctx = raw && typeof raw === "object" ? raw : {};
+    const next = Number.isFinite(Number(ctx.nextIndex)) ? Math.floor(Number(ctx.nextIndex)) : null;
+    const out = {
+      type: ctx.type === "finalForge" ? "finalForge" : "afterBoss",
+      nextIndex: next != null && next >= 0 && next < DATA.LEVELS.length ? next : null,
+      dropped: Math.max(0, Math.floor(Number(ctx.dropped) || 0)),
+      weaponDrop: ctx.weaponDrop && typeof ctx.weaponDrop === "object" ? clonePlain(ctx.weaponDrop) : null,
+      campName: typeof ctx.campName === "string" ? ctx.campName.slice(0, 80) : null,
+      campSpeech: typeof ctx.campSpeech === "string" ? ctx.campSpeech.slice(0, 400) : null
+    };
+    if (out.type === "finalForge") out.nextIndex = null;
+    return out;
+  }
+
+  function restoreCheckpoints(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object") return out;
+    Object.keys(raw).forEach(function (key) {
+      if (key === "respawn") {
+        const respawn = raw.respawn;
+        if (respawn && Number.isFinite(Number(respawn.level)) && Number.isFinite(Number(respawn.x))) {
+          out.respawn = {
+            level: clamp(Math.floor(Number(respawn.level)), 0, 9),
+            x: clamp(Math.round(Number(respawn.x)), 0, 200000)
+          };
+        }
+        return;
+      }
+      if (!/^\d+:\d+$/.test(key)) return;
+      if (raw[key] === true) out[key] = true;
+    });
+    return out;
+  }
+
+  function restoreQuests(raw) {
+    const out = createQuestState();
+    if (!raw || typeof raw !== "object") return out;
+    DATA.QUESTS.forEach(function (quest) {
+      const saved = raw[quest.id];
+      if (!saved || typeof saved !== "object") return;
+      out[quest.id] = {
+        accepted: !!saved.accepted,
+        complete: !!saved.complete,
+        targetDead: !!saved.targetDead
+      };
+    });
+    return out;
+  }
+
+  function restoreRun(snapshot) {
+    if (!snapshot || typeof snapshot !== "object") return null;
+    const base = DATA.CHARACTERS.find(function (c) { return c.id === snapshot.charId; });
+    const diff = DATA.DIFFICULTIES.find(function (d) { return d.id === snapshot.diffId; });
+    if (!base || !diff) return null;
+    const outfitId = snapshot.outfitId && TP.ui.outfitOwned(base.id, snapshot.outfitId)
+      ? snapshot.outfitId
+      : TP.ui.equippedOutfitId(base.id);
+    const char = TP.ui.characterWithOutfit ? TP.ui.characterWithOutfit(base, outfitId) : base;
+    let levelIndex = clamp(Math.floor(Number(snapshot.levelIndex) || 0), 0, 9);
+    let act = snapshot.act === 2 || levelIndex >= 5 ? 2 : 1;
+    if (act === 2 && levelIndex < 5) levelIndex = 5;
+    if (act === 1 && levelIndex > 4) levelIndex = 0;
+    const goal = act === 2 ? 30 : 15;
+
+    const memoryIds = [];
+    (Array.isArray(snapshot.memoryIds) ? snapshot.memoryIds : []).forEach(function (id) {
+      if (typeof id !== "string") return;
+      if (!DATA.MEMORIES.some(function (memory) { return memory.id === id; })) return;
+      if (memoryIds.indexOf(id) < 0) memoryIds.push(id);
+    });
+    let memories = clamp(Math.floor(Number(snapshot.memories) || 0), 0, goal);
+    if (memoryIds.length > memories) memories = memoryIds.length;
+
+    const cls = DATA.WEAPONS[snapshot.weaponClass] ? snapshot.weaponClass : char.weaponClass;
+    const weapons = DATA.WEAPONS[cls] || [];
+    const ownedWeapons = {};
+    if (snapshot.ownedWeapons && typeof snapshot.ownedWeapons === "object") {
+      Object.keys(snapshot.ownedWeapons).forEach(function (key) {
+        if (!snapshot.ownedWeapons[key]) return;
+        const parts = key.split(":");
+        if (parts.length !== 2) return;
+        if (!DATA.WEAPONS[parts[0]]) return;
+        if (!/^\d+$/.test(parts[1])) return;
+        ownedWeapons[key] = true;
+      });
+    }
+    ownedWeapons[weaponKey(cls, 0)] = true;
+    const wantedTier = clamp(Math.floor(Number(snapshot.weaponTier) || 0), 0, Math.max(0, weapons.length - 1));
+    const tier = ownedWeapons[weaponKey(cls, wantedTier)] ? wantedTier : 0;
+
+    const bossCoins = (Array.isArray(snapshot.bossCoins) ? snapshot.bossCoins : []).map(function (v) {
+      return !!v;
+    }).slice(0, 10);
+    while (bossCoins.length < 10) bossCoins.push(false);
+
+    const npcPositions = {};
+    if (snapshot.npcPositions && typeof snapshot.npcPositions === "object") {
+      DATA.LEVELS.forEach(function (def) {
+        const saved = snapshot.npcPositions[def.id];
+        if (!saved || typeof saved !== "object") return;
+        npcPositions[def.id] = {
+          quest: Number.isFinite(Number(saved.quest)) ? Math.round(Number(saved.quest)) : null,
+          merchant: Number.isFinite(Number(saved.merchant)) ? Math.round(Number(saved.merchant)) : null
+        };
+      });
+    }
+
+    return {
+      char: char,
+      diff: diff,
+      playerName: String(snapshot.playerName || "Viajante").slice(0, 40),
+      serverName: String(snapshot.serverName || "Reino Sem Nome").slice(0, 40),
+      levelIndex: levelIndex,
+      act: act,
+      coins: TP.ui.walletFor(char.id),
+      weaponClass: cls,
+      weaponTier: tier,
+      ownedWeapons: ownedWeapons,
+      memories: memories,
+      memoryGoal: goal,
+      memoryIds: memoryIds,
+      checkpoints: restoreCheckpoints(snapshot.checkpoints),
+      bossCoins: bossCoins,
+      finalCoinClaimed: !!snapshot.finalCoinClaimed,
+      finalForgeDone: !!snapshot.finalForgeDone,
+      lastDrop: clonePlain(snapshot.lastDrop || null),
+      deaths: clamp(Math.floor(Number(snapshot.deaths) || 0), 0, 100000),
+      quests: restoreQuests(snapshot.quests),
+      enchantments: TP.ui.enchantmentsFor(char.id),
+      npcPositions: npcPositions,
+      startedAt: Number.isFinite(Number(snapshot.startedAt)) ? Number(snapshot.startedAt) : state.time,
+      ending: typeof snapshot.ending === "string" ? snapshot.ending : null,
+      act1Ending: typeof snapshot.act1Ending === "string" ? snapshot.act1Ending : null,
+      act2Ending: typeof snapshot.act2Ending === "string" ? snapshot.act2Ending : null
+    };
+  }
+
+  function showJourneys() {
+    if (state.run) saveJourney();
+    resetFlowState();
+    state.mode = "journeys";
+    TP.ui.hideScreens();
+    TP.ui.showHUD(false);
+    TP.ui.showTouch(false);
+    TP.ui.showJourneyList();
+    TP.ui.refreshJourneyButtons();
+    if (TP.audio) TP.audio.startTheme(0);
+  }
+
+  function showJourneyName() {
+    if (!state.selectedChar) { showCharacters(); return; }
+    if (!state.selectedDiff) { showDifficulty(); return; }
+    if (TP.journeys && TP.journeys.count() >= TP.journeys.LIMIT) {
+      TP.ui.toast("O caderno guarda cinco jornadas. Conclua ou exclua uma antes de abrir outro caminho.", "danger", 3400);
+      showJourneys();
+      return;
+    }
+    state.mode = "journeyName";
+    TP.ui.hideScreens();
+    TP.ui.showHUD(false);
+    TP.ui.showTouch(false);
+    TP.ui.showGameOver(false);
+    TP.ui.resetEnding();
+    TP.ui.hideDimensionCard();
+    if (!TP.ui.showJourneyName()) showDifficulty();
+  }
+
+  function confirmJourneyName(name) {
+    if (state.mode !== "journeyName") return;
+    const clean = TP.journeys ? TP.journeys.sanitizeName(name, "Nova jornada") : String(name || "Nova jornada");
+    beginJourney(clean);
+  }
+
+  function beginJourney(name) {
     const baseChar = DATA.CHARACTERS.find(function (c) { return c.id === state.selectedChar; });
     const diff = DATA.DIFFICULTIES.find(function (d) { return d.id === state.selectedDiff; });
     if (!baseChar || !diff) return;
-    const char = TP.ui.characterWithOutfit ? TP.ui.characterWithOutfit(baseChar) : baseChar;
+    if (TP.journeys && TP.journeys.count() >= TP.journeys.LIMIT) {
+      TP.ui.toast("O caderno guarda cinco jornadas. Conclua ou exclua uma para começar outra.", "danger", 3400);
+      showJourneys();
+      return;
+    }
+    const outfitId = TP.ui.equippedOutfitId(baseChar.id);
+    const char = TP.ui.characterWithOutfit ? TP.ui.characterWithOutfit(baseChar, outfitId) : baseChar;
     const armory = TP.ui.armoryFor(char.id);
     const ownedWeapons = {};
     Object.keys(armory.owned || {}).forEach(function (key) {
@@ -405,9 +664,100 @@
     state.campContext = null;
     state.nearNpc = null;
     state.enchantNpc = null;
+    state.dimension = null;
+    state.arenaPending = false;
     state.selectedDiff = diff.id;
+    state.journey = null;
+    if (TP.journeys) {
+      const created = TP.journeys.create({
+        name: TP.journeys.sanitizeName(name, "Jornada de " + char.name),
+        run: TP.journeys.snapshotRun(state.run),
+        resume: { type: "checkpoint", levelIndex: 0 },
+        meta: journeyMeta(state.run)
+      });
+      if (created) {
+        state.journey = created;
+        TP.journeys.setActive(created.id);
+        TP.ui.setJourneyContext(created);
+        TP.ui.refreshJourneyButtons();
+        TP.ui.journeyChanged();
+      } else {
+        TP.ui.toast("A jornada não pôde ser guardada no caderno, mas o caminho continua.", "danger", 3200);
+      }
+    }
     TP.audio.init();
     startLevel(0, false);
+    saveJourney();
+  }
+
+  function continueJourney(id) {
+    if (!TP.journeys) return;
+    const journey = TP.journeys.get(id);
+    if (!journey) { TP.ui.toast("Essa jornada não está mais no caderno.", "danger", 2600); showJourneys(); return; }
+    if (journey.completed) {
+      TP.ui.toast("Essa jornada já chegou ao fim. Abra uma nova para continuar o Reino.", "memory", 3000);
+      return;
+    }
+    if (state.run) saveJourney();
+    resetFlowState();
+    const run = restoreRun(journey.run);
+    if (!run) {
+      TP.ui.toast("Não foi possível reconstruir essa jornada. O herói ou a dificuldade mudou.", "danger", 3600);
+      state.journey = null;
+      showJourneys();
+      return;
+    }
+    state.journey = journey;
+    state.run = run;
+    TP.journeys.setActive(journey.id);
+    state.selectedChar = run.char.id;
+    state.selectedDiff = run.diff.id;
+    TP.ui.selectedChar = run.char.id;
+    TP.ui.selectedDiff = run.diff.id;
+    TP.ui.updateCharacterSelection(run.char.id);
+    TP.ui.updateDifficultySelection(run.diff.id);
+    TP.ui.hideScreens();
+    TP.ui.showGameOver(false);
+    TP.ui.resetEnding();
+    TP.ui.hideDialogue(false);
+    TP.ui.hideLevelCutscene();
+    TP.ui.hideDimensionCard();
+    TP.ui.setJourneyContext(journey);
+    TP.ui.refreshJourneyButtons();
+    TP.audio.init();
+    document.body.classList.add("playing");
+
+    const resume = journey.resume || { type: "checkpoint", levelIndex: run.levelIndex };
+    if (resume.type === "camp" && resume.camp) {
+      buildLevel(run.levelIndex);
+      showCamp(restoreCampContext(resume.camp));
+    } else {
+      state.arenaPending = resume.type === "arena";
+      startLevel(run.levelIndex, true);
+      if (resume.type === "arena" && state.level && state.player) {
+        const level = state.level;
+        const player = state.player;
+        player.x = clamp(level.gateX + 26, level.arena.left, level.arena.right - player.w);
+        player.y = GROUND_Y - player.h;
+        player.respawnX = player.x;
+        player.respawnY = player.y;
+        player.hp = player.maxHp;
+        player.invuln = 70;
+        player.locked = false;
+        state.camera.x = clamp(player.x - 250, 0, Math.max(0, level.width - W));
+        TP.ui.toast("O portão da arena ainda está aberto. O chefe espera do outro lado.", "memory", 3000);
+      }
+    }
+    saveJourney();
+  }
+
+  function deleteJourney(id) {
+    if (!TP.journeys) return;
+    TP.journeys.remove(id);
+    if (state.journey && state.journey.id === id) state.journey = null;
+    TP.ui.renderJourneyList();
+    TP.ui.refreshJourneyButtons();
+    TP.ui.journeyChanged();
   }
 
   function createRunPlayer(run, x, y) {
@@ -423,7 +773,7 @@
       onGround: false, jumpsLeft: char.maxJumps,
       jumpBuffer: 0, coyote: 0,
       attackCd: 0, attackTimer: 0, attackDuration: 16, attackHitDone: false,
-      dashCd: 0, dashTimer: 0, invuln: 0,
+      dashCd: 0, dashTimer: 0, invuln: 0, portalCd: 0,
       anim: 0, moving: false, locked: false, dead: false,
       respawnX: x, respawnY: y
     };
@@ -435,6 +785,7 @@
     if (!run) return;
     run.levelIndex = index;
     state.mode = "cutscene";
+    state.dimension = null;
     state.mapCutscene = null;
     clearFlow();
     state.projectiles = [];
@@ -457,6 +808,7 @@
     TP.ui.invalidateHUD();
     TP.audio.startTheme(index);
     document.body.classList.add("playing");
+    saveJourney();
 
     if (restart) {
       state.mode = "playing";
@@ -820,6 +1172,329 @@
     };
   }
 
+  /* ============================================================
+     ENCONTRO DE CHEFE — provocação, portal e dimensão
+     ============================================================ */
+  const BOSS_CHALLENGE = "SE TIVER CORAGEM, VENHA ATRÁS DE MIM.";
+
+  function startBossEncounter(level) {
+    const run = state.run;
+    if (!run || !level || level.bossActive || level.bossDefeated) return;
+    const cfg = DATA.BOSSES[level.def.bossKey];
+    if (!cfg) return;
+    const p = state.player;
+    level.bossActive = true;
+    state.arenaPending = true;
+    state.mode = "dialogue";
+    if (p) {
+      p.locked = true;
+      p.vx = 0;
+      p.vy = 0;
+    }
+    TP.ui.showTouch(false);
+    TP.ui.hideInteractPrompt();
+    state.camera.shake = 6;
+    TP.audio.sfx("boss");
+    saveJourney();
+    const lines = [cfg.taunt, cfg.taunt2, BOSS_CHALLENGE].filter(function (line) { return !!line; });
+    const speaker = {
+      name: cfg.name,
+      role: cfg.title,
+      portrait: TP.sprites && TP.sprites.bossPortrait ? TP.sprites.bossPortrait(level.def.bossKey, cfg) : null
+    };
+    TP.ui.showDialogue(lines, function () {
+      if (!state.level || state.level.token !== level.token) return;
+      TP.ui.hideDialogue(false);
+      openBossPortal(level, cfg);
+    }, speaker);
+  }
+
+  function openBossPortal(level, cfg) {
+    const run = state.run;
+    if (!run || !level) return;
+    const color = (cfg.colors && (cfg.colors.glow || cfg.colors.eye)) || cfg.attackColor || "#d8b06a";
+    const minX = level.arena.left + 90;
+    const maxX = level.arena.right - 110;
+    const x = clamp(level.arena.start + 255, minX, Math.max(minX, maxX));
+    level.bossPortal = {
+      x: x,
+      y: GROUND_Y - 78,
+      w: 52,
+      h: 78,
+      t: 0,
+      used: false,
+      color: color,
+      bossKey: level.def.bossKey
+    };
+    state.mode = "playing";
+    if (state.player) {
+      state.player.locked = false;
+      state.player.invuln = Math.max(state.player.invuln, 45);
+    }
+    TP.ui.showHUD(true);
+    TP.ui.showTouch(true);
+    TP.audio.sfx("portal");
+    TP.ui.toast("Um portal se abriu onde o chefe estava. <strong>Entre nele.</strong>", "memory", 3800);
+    saveJourney();
+  }
+
+  function enterBossPortal(level) {
+    const run = state.run;
+    if (!run || !level || !level.bossPortal || level.bossPortal.used) return;
+    level.bossPortal.used = true;
+    state.mode = "cutscene";
+    state.arenaPending = true;
+    if (state.player) {
+      state.player.locked = true;
+      state.player.vx = 0;
+      state.player.vy = 0;
+    }
+    TP.ui.showTouch(false);
+    TP.ui.hideInteractPrompt();
+    TP.audio.sfx("portal");
+    saveJourney();
+    const token = level.token;
+    TP.ui.fade(true, function () {
+      if (!state.run || !state.level || state.level.token !== token) return;
+      startDimension(level.index, level.def.bossKey, false);
+      TP.ui.fade(false);
+    });
+  }
+
+  function createDimensionState(bossKey) {
+    const ds = {
+      key: bossKey,
+      t: 0,
+      armor: 0,
+      armorRegen: 0,
+      rockTimer: 0,
+      clones: [],
+      cloneTimer: 0,
+      hazards: [],
+      rocks: [],
+      wind: null,
+      anchors: [],
+      anchorPulse: 0,
+      ring: null,
+      pistons: [],
+      coreOpen: false,
+      coreTimer: 0,
+      faceTimer: 0,
+      mirrors: [],
+      mirrorTimer: 0,
+      portals: [],
+      portalCd: 0,
+      wings: [],
+      wingFlash: 0
+    };
+    if (bossKey === "colosso") {
+      ds.armor = 3;
+      ds.rockTimer = 130;
+    } else if (bossKey === "corvo") {
+      ds.rocks = [
+        { x: 148, y: GROUND_Y - 58, w: 38, h: 58 },
+        { x: 452, y: GROUND_Y - 58, w: 38, h: 58 }
+      ];
+      ds.wind = { dir: 1, timer: 0, strength: 0.055 };
+    } else if (bossKey === "ferrugem") {
+      ds.anchors = [
+        { x: 128, y: GROUND_Y - 18, r: 13, pulse: 0 },
+        { x: 320, y: GROUND_Y - 18, r: 13, pulse: 0 },
+        { x: 512, y: GROUND_Y - 18, r: 13, pulse: 0 }
+      ];
+    } else if (bossKey === "rei") {
+      ds.ring = { r: 300, min: 104, timer: 0, pulse: 0 };
+    } else if (bossKey === "titao") {
+      ds.pistons = [
+        { x: 118, h: 74, phase: 0 },
+        { x: 248, h: 92, phase: 40 },
+        { x: 378, h: 74, phase: 80 },
+        { x: 508, h: 92, phase: 120 }
+      ];
+      ds.coreTimer = 230;
+    } else if (bossKey === "guardiao") {
+      ds.statues = [
+        { x: 104, cd: 90 },
+        { x: 530, cd: 210 }
+      ];
+    } else if (bossKey === "farao") {
+      ds.mirrors = [
+        { x: 142, y: GROUND_Y - 122, w: 18, h: 122 },
+        { x: 480, y: GROUND_Y - 122, w: 18, h: 122 }
+      ];
+      ds.mirrorTimer = 210;
+    } else if (bossKey === "imperador") {
+      ds.portals = [
+        { x: 64, y: GROUND_Y - 86, w: 42, h: 86, link: 1 },
+        { x: 534, y: GROUND_Y - 86, w: 42, h: 86, link: 0 }
+      ];
+    } else if (bossKey === "arcanjo") {
+      ds.wings = [
+        { side: -1, hp: 150, maxHp: 150, dead: false },
+        { side: 1, hp: 150, maxHp: 150, dead: false }
+      ];
+    }
+    return ds;
+  }
+
+  function buildDimensionLevel(levelIndex, bossKey, dim) {
+    const parentDef = DATA.LEVELS[levelIndex];
+    const cfg = DATA.BOSSES[bossKey];
+    const def = {
+      id: "dim_" + bossKey,
+      name: dim.name,
+      numeral: "DIMENSÃO",
+      subtitle: dim.sub,
+      cutscene: dim.lore || "",
+      theme: dim.theme || (parentDef && parentDef.theme) || "ruins",
+      bossKey: bossKey,
+      width: W,
+      arenaStart: 0,
+      camp: dim.camp,
+      intro: [],
+      outro: (dim.outro || []).slice()
+    };
+    const level = {
+      token: ++levelToken,
+      index: levelIndex,
+      isDimension: true,
+      dimension: dim,
+      def: def,
+      width: W,
+      grounds: [{ x: 0, y: GROUND_Y, w: W, h: 52 }],
+      platforms: (dim.platforms || []).map(function (p) {
+        return { x: p.x, y: p.y, w: p.w, h: 16 };
+      }),
+      spikes: (dim.spikes || []).map(function (s) {
+        return { x: s.x, y: s.y, w: s.w, h: 12 };
+      }),
+      checkpoints: [],
+      memories: [],
+      heals: [],
+      enemies: [],
+      boss: null,
+      bossActive: false,
+      bossDefeated: false,
+      bossIntro: 0,
+      arena: { start: 0, trigger: 0, left: 18, right: W - 18 },
+      gateX: 0,
+      bossSpawnX: dim.bossX != null ? dim.bossX : W - cfg.w - 58,
+      questDef: null,
+      questNpc: null,
+      questTarget: null,
+      merchantNpc: null,
+      dimensionState: createDimensionState(bossKey)
+    };
+    return level;
+  }
+
+  function setupDimensionMechanic(level) {
+    const ds = level.dimensionState;
+    const b = level.boss;
+    if (!ds || !b) return;
+    if (ds.key === "vulto") {
+      const xs = [142, 318, 496];
+      for (let i = 0; i < 3; i++) {
+        ds.clones.push({
+          boss: {
+            key: "vulto", cfg: b.cfg, x: xs[i], y: b.hoverBase - b.h, w: b.w, h: b.h,
+            facing: 1, state: "idle", anim: i * 40, flash: 0, dead: false, phase: 1, vx: 0
+          },
+          baseX: xs[i],
+          bob: i * 1.7
+        });
+      }
+      ds.cloneTimer = 210;
+    } else if (ds.key === "colosso") {
+      b.armor = ds.armor;
+      b.stun = 0;
+    } else if (ds.key === "guardiao") {
+      b.shieldFacing = -1;
+      b.shieldFlash = 0;
+      ds.faceTimer = b.phase === 2 ? 95 : 140;
+    } else if (ds.key === "titao") {
+      b.coreOpen = false;
+      b.invuln = 999999;
+    } else if (ds.key === "arcanjo") {
+      b.wingsBroken = false;
+    } else if (ds.key === "farao") {
+      b.mirrorFacing = -1;
+    }
+  }
+
+  function startDimension(levelIndex, bossKey, retry) {
+    const run = state.run;
+    const dim = DATA.DIMENSIONS[bossKey];
+    const cfg = DATA.BOSSES[bossKey];
+    if (!run || !dim || !cfg) return;
+    const oldPlayer = state.player;
+    const oldHp = oldPlayer ? oldPlayer.hp : (run.char.maxHp || 100);
+    const level = buildDimensionLevel(levelIndex, bossKey, dim);
+    run.levelIndex = levelIndex;
+    state.dimension = {
+      levelIndex: levelIndex,
+      bossKey: bossKey,
+      key: bossKey,
+      name: dim.name,
+      def: dim
+    };
+    state.arenaPending = true;
+    state.level = level;
+    const player = createRunPlayer(run, 66, GROUND_Y - 36);
+    player.hp = retry ? player.maxHp : clamp(oldHp, 1, player.maxHp);
+    player.respawnX = 66;
+    player.respawnY = GROUND_Y - 36;
+    player.invuln = 80;
+    state.player = player;
+    state.projectiles = [];
+    state.particles = [];
+    state.floaters = [];
+    state.hitFlash = 0;
+    state.bossIntro = 0;
+    state.camera.x = 0;
+    state.camera.shake = 0;
+    state.nearNpc = null;
+    state.enchantNpc = null;
+    TP.ui.hideScreens();
+    TP.ui.showGameOver(false);
+    TP.ui.hideDialogue(false);
+    TP.ui.hideLevelCutscene();
+    TP.ui.showHUD(true);
+    TP.ui.showTouch(true);
+    document.body.classList.add("playing");
+    TP.audio.startTheme(levelIndex);
+    state.mode = "playing";
+    initBoss(level);
+    setupDimensionMechanic(level);
+    if (level.boss) {
+      level.boss.timer = retry ? 100 : 160;
+      level.bossIntro = retry ? 80 : 160;
+      state.bossIntro = level.bossIntro;
+    }
+    if (retry) {
+      TP.ui.toast("A dimensão se refaz. O chefe ainda está de pé.", "danger", 3000);
+    } else {
+      TP.ui.showDimensionCard(dim, cfg);
+      TP.audio.sfx("portal");
+    }
+    TP.ui.setJourneyContext(state.journey);
+    saveJourney();
+  }
+
+  function restartDimensionFight() {
+    const dim = state.dimension;
+    const run = state.run;
+    if (!dim || !run) return;
+    state.projectiles = [];
+    state.particles = [];
+    state.floaters = [];
+    state.hitFlash = 0;
+    TP.ui.hideScreens();
+    TP.ui.showGameOver(false);
+    TP.ui.hideDialogue(false);
+    startDimension(dim.levelIndex, dim.bossKey, true);
+  }
+
   function initBoss(level) {
     const run = state.run;
     const cfg = DATA.BOSSES[level.def.bossKey];
@@ -833,18 +1508,21 @@
     if (cfg.flying) y = (cfg.hover || 218) - cfg.h;
     else y = GROUND_Y - cfg.h;
     const b = {
-      key: level.def.bossKey, cfg: cfg, x: level.arena.start + 200, y: y, w: cfg.w, h: cfg.h,
+      key: level.def.bossKey, cfg: cfg, x: level.bossSpawnX != null ? level.bossSpawnX : level.arena.start + 200,
+      y: y, w: cfg.w, h: cfg.h,
       hp: hp, maxHp: maxHp, phase: phase2 ? 2 : 1,
       state: phase2 ? "idle" : "intro", timer: phase2 ? 70 : 96,
       facing: -1, vx: 0, vy: 0, anim: 0, flash: 0, burn: 0, burnTick: 0,
       lastAttack: "", attackCount: 0, contactCd: 0, dead: false, deathTimer: 0,
       phaseTransitioned: phase2, slamPending: false, chargeDir: -1,
-      hoverBase: (cfg.hover || 218), invuln: 0, summonCount: 0
+      hoverBase: (cfg.hover || 218), invuln: 0, summonCount: 0,
+      stun: 0, armor: 0, coreOpen: false
     };
     level.boss = b;
     level.bossActive = true;
-    level.bossIntro = phase2 ? 0 : 90;
-    state.bossIntro = phase2 ? 0 : 90;
+    const intro = level.isDimension ? 160 : 90;
+    level.bossIntro = phase2 ? 0 : intro;
+    state.bossIntro = phase2 ? 0 : intro;
     state.player.locked = !phase2;
     TP.audio.sfx("boss");
     TP.ui.invalidateHUD();
@@ -865,9 +1543,11 @@
     const nextDef = context.nextIndex != null ? DATA.LEVELS[context.nextIndex] : null;
     const dropped = context.dropped || 0;
     const weaponDrop = context.weaponDrop || null;
+    const campName = context.campName || level.def.name;
+    const campSpeech = context.campSpeech || level.def.camp;
     let speech = isFinal
       ? "O Rei deixou cair mil moedas antes de se erguer de novo. Não pergunte como. A forja está aberta, o vestiário também, e o trono ainda espera."
-      : level.def.camp + (dropped ? "  O chefe deixou " + fmt(dropped) + " moedas entre as pedras." : "");
+      : campSpeech + (dropped ? "  O chefe deixou " + fmt(dropped) + " moedas entre as pedras." : "");
     if (weaponDrop) speech += "  A arma " + weaponDrop.name + " veio junto.";
     state.campContext = context;
     state.campData = {
@@ -879,7 +1559,7 @@
       coins: run.coins,
       weaponDrop: weaponDrop,
       speech: speech,
-      kicker: isFinal ? "ENTRE O REI E A COROA" : "ACAMPAMENTO · " + level.def.name.toUpperCase(),
+      kicker: isFinal ? "ENTRE O REI E A COROA" : "ACAMPAMENTO · " + String(campName).toUpperCase(),
       title: isFinal ? "A Última Forja" : "A Forja de Pedro",
       hint: isFinal
         ? "As armas vêm dos chefes. No vestiário, as moedas viram roupas para os heróis. O Rei espera do outro lado da fogueira."
@@ -887,6 +1567,7 @@
       continueLabel: isFinal ? "ENFRENTAR O REI" : (nextDef ? "SEGUIR PARA " + nextDef.name.toUpperCase() : "SEGUIR VIAGEM")
     };
     TP.ui.showCamp(state.campData);
+    saveJourney();
   }
 
   function outfitDefFor(charId, outfitId) {
@@ -1003,6 +1684,8 @@
       return;
     }
     if (ctx.nextIndex != null && ctx.nextIndex < DATA.LEVELS.length) {
+      state.arenaPending = false;
+      state.dimension = null;
       startLevel(ctx.nextIndex, false);
     }
   }
@@ -1044,10 +1727,12 @@
 
   function togglePause() {
     if (state.mode === "playing") {
+      saveJourney();
       state.mode = "paused";
       TP.ui.clearToasts();
       TP.ui.showScreen("screen-pause");
       TP.ui.showTouch(false);
+      TP.ui.refreshJourneyLabels();
       TP.ui.updateSoundLabels();
       TP.ui.updateEnchantLabels(state.run);
       TP.audio.sfx("click");
@@ -1061,6 +1746,10 @@
 
   function restartPhase() {
     if (!state.run || !state.level) return;
+    if (state.dimension) {
+      restartDimensionFight();
+      return;
+    }
     TP.ui.hideScreens();
     TP.ui.showGameOver(false);
     state.mode = "cutscene";
@@ -1071,6 +1760,7 @@
 
   function returnToTitle() {
     if (state.run) {
+      saveJourney();
       saveWallet(state.run);
       persistArmory(state.run);
     }
@@ -1090,6 +1780,10 @@
     const level = state.level;
     const player = state.player;
     if (!level || !player) return;
+    if (state.dimension) {
+      restartDimensionFight();
+      return;
+    }
     state.projectiles = [];
     state.particles = [];
     state.floaters = [];
@@ -1108,14 +1802,17 @@
       player.y = GROUND_Y - 36;
       level.boss = null;
       level.bossActive = false;
+      level.bossPortal = null;
       level.bossIntro = 0;
       state.bossIntro = 0;
+      state.arenaPending = false;
       state.mode = "playing";
       TP.ui.showHUD(true);
       TP.ui.showTouch(true);
       TP.ui.invalidateHUD();
       state.camera.shake = 0;
       state.camera.x = clamp(player.x - 250, 0, Math.max(0, level.width - W));
+      saveJourney();
       return;
     }
 
@@ -1155,6 +1852,7 @@
     burst(player.x + player.w / 2, player.y + player.h / 2, "#e9c17a", 12, 1.6, 1, 0.08);
     TP.ui.hideInteractPrompt();
     TP.ui.showTouch(false);
+    saveJourney();
   }
 
   function updateDying() {
@@ -1242,6 +1940,11 @@
     run.act2Ending = key;
     state.endingTone = ending.tone;
     state.mode = "endingText";
+    if (state.journey) {
+      state.journey.completed = true;
+      state.journey.act2Ending = key;
+      saveJourney();
+    }
     const note = "Jornada de <strong>" + run.char.name + "</strong> · Ato II · " + run.diff.name +
       " · <strong>" + run.memories + "/30</strong> memórias · <strong>" + fmt(run.coins) + "</strong> moedas restantes · " +
       run.deaths + " queda(s).";
@@ -1258,6 +1961,9 @@
     run.ending = null;
     run.act = 2;
     run.memoryGoal = 30;
+    state.arenaPending = false;
+    state.dimension = null;
+    if (state.journey) state.journey.completed = false;
     state.mode = "cutscene";
     TP.ui.hideScreens();
     TP.ui.resetEnding();
@@ -1289,12 +1995,16 @@
     const diffId = state.run.diff.id;
     saveWallet(state.run);
     persistArmory(state.run);
+    if (state.journey) {
+      state.journey.completed = true;
+      saveJourney();
+    }
     state.selectedChar = charId;
     state.selectedDiff = diffId;
     TP.ui.hideScreens();
     TP.ui.showGameOver(false);
     TP.ui.resetEnding();
-    beginJourney();
+    showJourneyName();
   }
 
   /* ============================================================
@@ -1314,6 +2024,7 @@
     updatePlayerInput(p);
     if (p.dead) return;
 
+    if (level.isDimension) applyDimensionForces(p);
     updatePlayerPhysics(p);
     if (p.dead) return;
 
@@ -1326,13 +2037,25 @@
     updateEnemies();
     updateBoss();
     updateProjectiles();
+    if (level.isDimension) updateDimensionWorld(level, level.boss, p);
+    if (p.dead) return;
     updateParticles();
     updateCamera();
 
-    if (state.bossIntro > 0) state.bossIntro--;
-    if (!level.bossActive && !level.bossDefeated && p.x > level.arena.trigger) {
-      initBoss(level);
+    if (level.bossPortal && !level.bossPortal.used && state.mode === "playing") {
+      const pr = level.bossPortal;
+      if (aabb(p, { x: pr.x - 10, y: pr.y + 6, w: pr.w + 20, h: pr.h - 6 })) {
+        enterBossPortal(level);
+        return;
+      }
     }
+
+    if (state.bossIntro > 0) state.bossIntro--;
+    if (!level.bossActive && !level.bossDefeated && !level.bossPortal && p.x > level.arena.trigger) {
+      startBossEncounter(level);
+    }
+
+    if (state.run && state.time % 120 === 0) saveJourney();
 
     if (level.boss && level.boss.dead) {
       updateBossDeath(level.boss);
@@ -1536,6 +2259,7 @@
         burst(m.x, m.y, "#ffe2a0", 20, 2.3, 2, 0.05);
         TP.ui.invalidateHUD();
         TP.ui.toast('<strong>MEMÓRIA — ' + m.info.name + '</strong><br>' + m.info.text, "memory", 5200);
+        saveJourney();
       }
     }
     for (let i = 0; i < level.heals.length; i++) {
@@ -1565,6 +2289,7 @@
         TP.audio.sfx("checkpoint");
         burst(cp.x, cp.y - 28, "#ffb66b", 18, 1.9, 2, 0.04);
         TP.ui.toast("Descanso aceso. A memória de <strong>" + p.char.name + "</strong> está segura aqui.", "coin", 2600);
+        saveJourney();
       }
     }
   }
@@ -1627,6 +2352,20 @@
       if (aabb(box, { x: level.boss.x, y: level.boss.y, w: level.boss.w, h: level.boss.h })) {
         damageBoss(level.boss, playerDamage(p), p);
         hitAny = true;
+      }
+    }
+    // Clones do Vulto: o golpe atravessa e o jogador vê que era falso.
+    if (!hitAny && level.isDimension && level.dimensionState && level.dimensionState.key === "vulto") {
+      const clones = level.dimensionState.clones;
+      for (let i = 0; i < clones.length; i++) {
+        const cb = clones[i].boss;
+        if (aabb(box, { x: cb.x, y: cb.y, w: cb.w, h: cb.h })) {
+          addFloater("FANTASMA", cb.x + cb.w / 2, cb.y - 6, "#9be8a8");
+          burst(cb.x + cb.w / 2, cb.y + cb.h / 2, "#9be8a8", 8, 1.5, 1, 0.04);
+          TP.audio.sfx("block");
+          hitAny = true;
+          break;
+        }
       }
     }
     const cx = p.x + p.w / 2 + p.facing * reach * 0.55;
@@ -1964,7 +2703,76 @@
 
   function damageBoss(b, dmg, player) {
     if (!b || b.dead || b.invuln > 0) return;
-    const dealt = Math.max(1, Math.round(dmg));
+    let dealt = Math.max(1, Math.round(dmg));
+
+    if (b.key === "colosso" && b.armor > 0) {
+      b.armor--;
+      b.stun = b.armor > 0 ? 76 : 130;
+      b.state = "idle";
+      b.timer = Math.max(b.timer, b.stun);
+      b.flash = 14;
+      const ds = state.level && state.level.dimensionState;
+      if (ds) ds.armorRegen = 880;
+      addFloater(b.armor > 0 ? "PLACA" : "EXPOSTO", b.x + b.w / 2, b.y - 8, b.armor > 0 ? "#c9d0c0" : "#ffd18a");
+      burst(b.x + b.w / 2, b.y + b.h / 2, "#9fa58f", 16, 2.3, 2, 0.1);
+      state.camera.shake = 6;
+      TP.audio.sfx("hit");
+      TP.ui.toast(b.armor > 0
+        ? "Uma placa de pedra rachou. O Colosso está atordoado."
+        : "<strong>Armadura quebrada.</strong> Ataque o Colosso agora.", b.armor > 0 ? "memory" : "danger", 2600);
+      TP.ui.invalidateHUD();
+      return;
+    }
+
+    if (b.key === "guardiao") {
+      const p = state.player;
+      const front = p && ((b.facing < 0 && p.x + p.w / 2 < b.x + b.w / 2) ||
+        (b.facing >= 0 && p.x + p.w / 2 > b.x + b.w / 2));
+      if (front) {
+        dealt = Math.max(1, Math.round(dealt * 0.18));
+        b.shieldFlash = 14;
+        addFloater("ESCUDO", b.x + b.w / 2, b.y + 4, "#d8c58a");
+        TP.audio.sfx("block");
+      } else {
+        dealt = Math.round(dealt * 1.35);
+        addFloater("COSTAS", b.x + b.w / 2, b.y + 4, "#ffd18a");
+      }
+    }
+
+    if (b.key === "arcanjo") {
+      const ds = state.level && state.level.dimensionState;
+      const wing = ds && ds.wings ? ds.wings.find(function (w) { return !w.dead; }) : null;
+      if (wing) {
+        wing.hp -= dealt;
+        ds.wingFlash = 12;
+        b.flash = 8;
+        addFloater(String(dealt), b.x + b.w / 2 + wing.side * 26, b.y + 8, "#ffe8a0");
+        burst(b.x + b.w / 2 + wing.side * 26, b.y + 30, "#e7dfc4", 12, 2, 2, 0.07);
+        TP.audio.sfx("hit");
+        if (wing.hp <= 0) {
+          wing.hp = 0;
+          wing.dead = true;
+          state.camera.shake = 9;
+          burst(b.x + b.w / 2 + wing.side * 30, b.y + 26, "#fff0b0", 26, 2.7, 3, 0.1);
+          const left = ds.wings.some(function (w) { return !w.dead; });
+          TP.ui.toast(left
+            ? "Uma asa do Arcanjo caiu. <strong>A outra ainda sustenta o céu.</strong>"
+            : "<strong>As duas asas caíram.</strong> O Arcanjo desce ao chão.", "danger", 3400);
+          if (!left) {
+            b.wingsBroken = true;
+            b.stun = 150;
+            b.state = "idle";
+            b.timer = 150;
+            b.hoverBase = GROUND_Y - b.h;
+            b.y = b.hoverBase - b.h;
+            state.hitFlash = 16;
+          }
+        }
+        TP.ui.invalidateHUD();
+        return;
+      }
+    }
+
     b.hp -= dealt;
     b.flash = 8;
     addFloater(String(dealt), b.x + b.w / 2, b.y - 6, "#ffe0a0");
@@ -2102,6 +2910,15 @@
 
     const p = state.player;
     const arena = level.arena;
+    if (level.isDimension) updateDimensionBossState(level, b, p);
+    if (b.stun > 0) {
+      b.stun--;
+      b.state = "idle";
+      b.timer = Math.max(b.timer, 12);
+      if (p) p.locked = false;
+      if (b.stun === 0) TP.ui.invalidateHUD();
+      return;
+    }
     const dx = (p.x + p.w / 2) - (b.x + b.w / 2);
 
     if (b.state === "intro") {
@@ -2119,7 +2936,7 @@
 
     if (b.state === "telegraph") {
       b.timer--;
-      if (dx !== 0) b.facing = dx < 0 ? -1 : 1;
+      if (dx !== 0 && !(level.isDimension && b.key === "guardiao")) b.facing = dx < 0 ? -1 : 1;
       if (b.timer <= 0) executeBossAttack(b);
       return bossContact(b);
     }
@@ -2235,7 +3052,7 @@
     if (b.state === "idle") {
       b.timer--;
       hoverBossIdle(b, 1);
-      if (dx !== 0) b.facing = dx < 0 ? -1 : 1;
+      if (dx !== 0 && !(level.isDimension && b.key === "guardiao")) b.facing = dx < 0 ? -1 : 1;
       if (b.timer <= 0) {
         if (b.invuln > 99990) { b.timer = 20; return; }
         b.state = "telegraph";
@@ -2248,6 +3065,255 @@
     }
 
     bossContact(b);
+  }
+
+  /* ============================================================
+     MECÂNICAS DAS DIMENSÕES
+     ============================================================ */
+  function updateDimensionBossState(level, b, p) {
+    const ds = level.dimensionState;
+    if (!ds) return;
+    if (b.shieldFlash > 0) b.shieldFlash--;
+    if (ds.wingFlash > 0) ds.wingFlash--;
+    if (ds.key === "guardiao") {
+      // O Guardião vira devagar: a frente é protegida, mas dá tempo de
+      // contornar o escudo e acertar as costas.
+      if (b.stun <= 0 && p) {
+        ds.faceTimer--;
+        if (ds.faceTimer <= 0) {
+          ds.faceTimer = b.phase === 2 ? 95 : 140;
+          b.facing = p.x + p.w / 2 < b.x + b.w / 2 ? -1 : 1;
+        }
+      }
+      b.shieldFacing = b.facing;
+    }
+    if (ds.key === "titao") {
+      ds.coreTimer--;
+      if (b.coreOpen) {
+        if (ds.coreTimer <= 0) {
+          b.coreOpen = false;
+          b.invuln = 999999;
+          ds.coreTimer = b.phase === 2 ? 180 : 250;
+          addFloater("NÚCLEO FECHADO", b.x + b.w / 2, b.y - 12, "#c9a167");
+          TP.audio.sfx("wave");
+        }
+      } else if (ds.coreTimer <= 0) {
+        b.coreOpen = true;
+        b.invuln = 0;
+        ds.coreTimer = b.phase === 2 ? 120 : 165;
+        b.state = "idle";
+        b.timer = Math.max(b.timer, 16);
+        addFloater("NÚCLEO EXPOSTO", b.x + b.w / 2, b.y - 14, "#ffd18a");
+        burst(b.x + b.w / 2, b.y + b.h / 2, "#ffb066", 18, 2.2, 2, 0.07);
+        TP.audio.sfx("memory");
+      }
+    }
+    if (ds.key === "farao") {
+      ds.mirrorTimer--;
+      if (ds.mirrorTimer <= 0) {
+        const mirror = ds.mirrors[irand(0, ds.mirrors.length - 1)];
+        burst(b.x + b.w / 2, b.y + b.h / 2, "#7fd8cf", 14, 2, 2, 0.05);
+        b.x = clamp(mirror.x - b.w / 2, level.arena.left + 10, level.arena.right - b.w - 10);
+        b.y = GROUND_Y - b.h;
+        b.state = "recover";
+        b.timer = Math.max(b.timer, 24);
+        burst(b.x + b.w / 2, b.y + b.h / 2, "#e8c36a", 16, 2.2, 2, 0.04);
+        ds.mirrorTimer = b.phase === 2 ? 150 : 220;
+      }
+    }
+    if (ds.key === "vulto" && b.state === "idle" && ds.t % 280 === 0) {
+      const spots = [150, 320, 470];
+      b.x = clamp(spots[irand(0, spots.length - 1)] - b.w / 2, level.arena.left + 12, level.arena.right - b.w - 12);
+      b.y = b.hoverBase - b.h;
+      burst(b.x + b.w / 2, b.y + b.h / 2, "#9be8a8", 18, 2.2, 2, 0.04);
+    }
+  }
+
+  function applyDimensionForces(p) {
+    const level = state.level;
+    if (!level || !level.isDimension || !level.dimensionState) return;
+    const ds = level.dimensionState;
+    if (ds.key === "corvo" && ds.wind) {
+      let sheltered = false;
+      for (let i = 0; i < ds.rocks.length; i++) {
+        const rock = ds.rocks[i];
+        if (p.x + p.w > rock.x - 14 && p.x < rock.x + rock.w + 14) sheltered = true;
+      }
+      if (sheltered) p.vx *= 0.92;
+      else p.vx += ds.wind.dir * ds.wind.strength;
+    }
+    if (ds.key === "ferrugem" && ds.anchors.length) {
+      let best = null;
+      let bestD = 99999;
+      ds.anchors.forEach(function (anchor) {
+        const d = Math.abs((p.x + p.w / 2) - anchor.x);
+        if (d < bestD) { bestD = d; best = anchor; }
+      });
+      if (best && bestD < 290) {
+        const dir = best.x > p.x + p.w / 2 ? 1 : -1;
+        const strength = (bestD < 70 ? 0.18 : 0.075) * (ds.anchorPulse > 0 ? 2.2 : 1);
+        p.vx += dir * strength;
+        if (bestD < 26) p.vx *= 0.72;
+      }
+    }
+  }
+
+  function spawnDimensionRock(x) {
+    const level = state.level;
+    const ds = level && level.dimensionState;
+    if (!ds) return;
+    ds.hazards.push({
+      type: "rock",
+      x: clamp(x, 40, W - 40),
+      y: -24,
+      vy: 0,
+      warning: 36,
+      r: 13
+    });
+    TP.audio.sfx("wave");
+  }
+
+  function updateDimensionWorld(level, b, p) {
+    const ds = level && level.dimensionState;
+    if (!ds || !p) return;
+    ds.t++;
+    if (p.portalCd > 0) p.portalCd--;
+
+    for (let i = ds.hazards.length - 1; i >= 0; i--) {
+      const hazard = ds.hazards[i];
+      if (hazard.type !== "rock") continue;
+      if (hazard.warning > 0) { hazard.warning--; continue; }
+      hazard.vy = Math.min(9, (hazard.vy || 0) + 0.34);
+      hazard.y += hazard.vy;
+      if (aabb(p, { x: hazard.x - hazard.r, y: hazard.y - hazard.r, w: hazard.r * 2, h: hazard.r * 2 })) {
+        hurtPlayer(12 * state.run.diff.bossDmgMul, hazard.x);
+        ds.hazards.splice(i, 1);
+        continue;
+      }
+      if (hazard.y > GROUND_Y - 6) {
+        burst(hazard.x, GROUND_Y - 8, "#b7a373", 18, 2.3, 2, 0.08);
+        state.camera.shake = Math.max(state.camera.shake, 5);
+        ds.hazards.splice(i, 1);
+      }
+    }
+
+    if (ds.key === "colosso") {
+      ds.rockTimer--;
+      if (ds.rockTimer <= 0) {
+        ds.rockTimer = b && b.phase === 2 ? 150 : 230;
+        const base = p.x + p.w / 2;
+        spawnDimensionRock(base + rand(-90, 90));
+        if (b && b.phase === 2) spawnDimensionRock(base + rand(-130, 130));
+      }
+    } else if (ds.key === "vulto") {
+      ds.clones.forEach(function (clone, i) {
+        const fake = clone.boss;
+        fake.x = clone.baseX + Math.sin((ds.t + i * 90) * 0.018) * 32 - fake.w / 2;
+        fake.y = (fake.cfg.hover || 218) - fake.h + Math.sin((ds.t + i * 60) * 0.04) * 8;
+        fake.anim++;
+      });
+      ds.cloneTimer--;
+      if (ds.cloneTimer <= 0) {
+        ds.cloneTimer = b && b.phase === 2 ? 115 : 170;
+        const cx = b.x + b.w / 2;
+        const cy = b.y + b.h / 2;
+        for (let i = 0; i < 2; i++) {
+          const a = Math.atan2((p.y + 18) - cy, (p.x + p.w / 2) - cx) + rand(-0.2, 0.2);
+          spawnProjectile({
+            x: cx, y: cy, vx: Math.cos(a) * 2.9, vy: Math.sin(a) * 2.9,
+            kind: "orb", owner: "enemy", damage: 8 * state.run.diff.bossDmgMul,
+            r: 5, life: 150, maxLife: 150, color: "#9be8a8"
+          });
+        }
+        // Os clones também ferem: só o Vulto verdadeiro sangra.
+        if (ds.clones.length) {
+          const clone = ds.clones[irand(0, ds.clones.length - 1)].boss;
+          const ccx = clone.x + clone.w / 2;
+          const ccy = clone.y + clone.h / 2;
+          const ca = Math.atan2((p.y + 18) - ccy, (p.x + p.w / 2) - ccx) + rand(-0.12, 0.12);
+          spawnProjectile({
+            x: ccx, y: ccy, vx: Math.cos(ca) * 2.6, vy: Math.sin(ca) * 2.6,
+            kind: "orb", owner: "enemy", damage: 6 * state.run.diff.bossDmgMul,
+            r: 4, life: 150, maxLife: 150, color: "#9be8a8"
+          });
+        }
+        TP.audio.sfx("shoot");
+      }
+    } else if (ds.key === "corvo") {
+      ds.wind.timer++;
+      if (ds.wind.timer >= 300) {
+        ds.wind.timer = 0;
+        ds.wind.dir *= -1;
+        state.camera.shake = Math.max(state.camera.shake, 3);
+        TP.audio.sfx("wave");
+      }
+    } else if (ds.key === "ferrugem") {
+      if (ds.anchorPulse > 0) ds.anchorPulse--;
+      if (ds.t % 330 === 0) {
+        ds.anchorPulse = 80;
+        TP.audio.sfx("wave");
+        ds.anchors.forEach(function (anchor) {
+          burst(anchor.x, anchor.y - 8, "#ffc36e", 12, 2, 2, 0.05);
+        });
+      }
+    } else if (ds.key === "rei") {
+      ds.ring.timer++;
+      ds.ring.r = Math.max(ds.ring.min, 300 - ds.ring.timer * 0.16);
+      const cx = W / 2;
+      const cy = GROUND_Y - 10;
+      const dx = p.x + p.w / 2 - cx;
+      const dy = p.y + p.h / 2 - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > ds.ring.r && p.invuln <= 0) {
+        hurtPlayer(8 * state.run.diff.bossDmgMul, cx);
+      }
+      if (ds.ring.timer > 1380) {
+        ds.ring.timer = 0;
+        ds.ring.r = 300;
+        TP.ui.toast("O anel de fogo recomeça. <strong>Corra para o centro.</strong>", "danger", 2600);
+      }
+    } else if (ds.key === "titao") {
+      ds.pistons.forEach(function (piston) {
+        const t = (ds.t + piston.phase) % 240;
+        piston.down = t >= 42 && t <= 66;
+        // O pistão só esmaga quem está baixo: pule para escapar.
+        const low = p.y + p.h >= GROUND_Y - 30;
+        if (piston.down && low && Math.abs(p.x + p.w / 2 - piston.x) < 24 && p.invuln <= 0) {
+          hurtPlayer(13 * state.run.diff.bossDmgMul, piston.x);
+        }
+      });
+    } else if (ds.key === "guardiao") {
+      ds.statues.forEach(function (statue) {
+        statue.cd--;
+        if (statue.cd <= 0) {
+          statue.cd = b && b.phase === 2 ? 150 : 220;
+          const sx = statue.x;
+          const sy = GROUND_Y - 92;
+          const a = Math.atan2((p.y + 18) - sy, (p.x + p.w / 2) - sx);
+          spawnProjectile({
+            x: sx, y: sy, vx: Math.cos(a) * 3.1, vy: Math.sin(a) * 3.1,
+            kind: "orb", owner: "enemy", damage: 10 * state.run.diff.bossDmgMul,
+            r: 6, life: 150, maxLife: 150, color: "#d8c58a"
+          });
+        }
+      });
+    } else if (ds.key === "imperador") {
+      if (p.portalCd <= 0) {
+        for (let i = 0; i < ds.portals.length; i++) {
+          const portal = ds.portals[i];
+          if (aabb(p, { x: portal.x, y: portal.y, w: portal.w, h: portal.h })) {
+            const target = ds.portals[portal.link];
+            p.x = clamp(target.x + (portal.x < target.x ? target.w + 6 : -p.w - 6), 12, W - p.w - 12);
+            p.y = GROUND_Y - p.h;
+            p.portalCd = 55;
+            p.invuln = Math.max(p.invuln, 18);
+            burst(target.x + target.w / 2, target.y + target.h / 2, "#b48cff", 16, 2.2, 2, 0.05);
+            TP.audio.sfx("portal");
+            break;
+          }
+        }
+      }
+    }
   }
 
   function hoverBossIdle(b, amount) {
@@ -2600,22 +3666,39 @@
     TP.ui.showTouch(false);
     state.projectiles = [];
     state.player.locked = true;
+    const dim = level.isDimension ? level.dimension : null;
+    const dimCfg = dim && DATA.DIMENSIONS ? DATA.DIMENSIONS[level.def.bossKey] : null;
     const lines = formatLines(level.def.outro, run).concat([
       "Pedro: " + b.cfg.deathLine
     ]);
+    const cameFromDimension = !!dim;
     TP.ui.showDialogue(lines, function () {
       TP.ui.hideDialogue(false);
       if (b.cfg.act2Final) {
+        state.dimension = null;
+        state.arenaPending = false;
         showFreeRealms();
       } else if (b.cfg.final) {
+        state.dimension = null;
+        state.arenaPending = false;
         showEndingSelection();
       } else {
-        showCamp({
+        const ctx = {
           type: "afterBoss",
           nextIndex: level.index + 1,
           dropped: b.cfg.coin,
           weaponDrop: run.lastDrop
-        });
+        };
+        if (cameFromDimension && dimCfg) {
+          ctx.campName = dimCfg.campName || dimCfg.name;
+          ctx.campSpeech = dimCfg.campSpeech || dimCfg.camp;
+          // A dimensão terminou: o acampamento volta a pertencer ao
+          // caminho do Reino e pode ser retomado ao abrir a jornada.
+          state.dimension = null;
+          state.arenaPending = false;
+          TP.ui.hideDimensionCard();
+        }
+        showCamp(ctx);
       }
     });
   }

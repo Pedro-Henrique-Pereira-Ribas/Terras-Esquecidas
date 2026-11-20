@@ -113,6 +113,15 @@
         <button id="btn-level-skip" class="level-skip" type="button">PULAR <span>›</span></button>
       </div>
 
+      <div id="dimension-card" class="dimension-card hidden" aria-hidden="true">
+        <div class="dimension-card-inner">
+          <p id="dimension-kicker" class="kicker">DIMENSÃO DO CHEFE</p>
+          <h2 id="dimension-name">Ruínas Antigas</h2>
+          <p id="dimension-sub" class="dimension-sub">O Colosso espera do outro lado.</p>
+          <p id="dimension-mechanic" class="dimension-mechanic"></p>
+        </div>
+      </div>
+
       <!-- ================= PRIMEIROS PASSOS ================= -->
       <div id="tutorial-card" class="tutorial-card hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="tutorial-title">
         <div class="tutorial-box">
@@ -254,10 +263,12 @@
             <h1>TERRA<br><em>PERDIDA</em></h1>
             <p class="title-sub">Dez mapas apagados da memória.<br>Cinco heróis. Uma coroa — e o que existe depois dela.</p>
             <div class="title-buttons">
+              <button id="btn-continue" class="btn btn-primary hidden" type="button">CONTINUAR JORNADA <span>›</span></button>
               <button id="btn-start" class="btn btn-primary" type="button">INICIAR JORNADA <span>›</span></button>
               <button id="btn-how" class="btn btn-ghost" type="button">COMO JOGAR</button>
               <button id="btn-title-sound" class="btn btn-ghost btn-small" type="button">SOM: LIGADO</button>
             </div>
+            <p id="title-journey-note" class="title-journey-note hidden"></p>
             <p class="title-note">“A estrada não me assusta. Só o silêncio dela.”<br><strong>— Pedro, arquivista do Reino Sem Nome</strong></p>
           </div>
         </section>
@@ -267,7 +278,7 @@
             <header class="screen-head">
               <button id="btn-char-back" class="btn btn-back" type="button">‹ VOLTAR</button>
               <div class="screen-title-block">
-                <p class="kicker">PASSO 1 DE 2</p>
+                <p class="kicker">PASSO 1 DE 3</p>
                 <h2>Quem vai carregar a memória?</h2>
                 <p class="screen-sub">Todos começam com 100 de vida. O traje final de cada herói eleva o máximo para 250. O que muda é o caminho — e a arma que já sabem empunhar.</p>
               </div>
@@ -288,7 +299,7 @@
             <header class="screen-head">
               <button id="btn-diff-back" class="btn btn-back" type="button">‹ PERSONAGENS</button>
               <div class="screen-title-block">
-                <p class="kicker">PASSO 2 DE 2</p>
+                <p class="kicker">PASSO 2 DE 3</p>
                 <h2>Quanto o Reino vai apertar?</h2>
                 <p class="screen-sub">A história é a mesma. A brasa que você carrega é que muda.</p>
               </div>
@@ -299,8 +310,56 @@
 
             <footer class="screen-foot">
               <p id="diff-hero-note" class="foot-note"></p>
-              <button id="btn-diff-start" class="btn btn-primary" type="button" disabled>ENTRAR NO REINO <span>›</span></button>
+              <button id="btn-diff-start" class="btn btn-primary" type="button" disabled>DAR NOME À JORNADA <span>›</span></button>
             </footer>
+          </div>
+        </section>
+
+        <section id="screen-journeys" class="screen">
+          <div class="screen-inner">
+            <header class="screen-head">
+              <button id="btn-journeys-back" class="btn btn-back" type="button">‹ TÍTULO</button>
+              <div class="screen-title-block">
+                <p class="kicker">CAMINHOS ABERTOS</p>
+                <h2>Suas jornadas</h2>
+                <p id="journeys-count" class="screen-sub">Nenhuma jornada guardada ainda.</p>
+              </div>
+              <div class="head-spacer" aria-hidden="true"></div>
+            </header>
+
+            <div id="journey-list" class="journey-grid" role="list"></div>
+
+            <footer class="screen-foot">
+              <p id="journeys-note" class="foot-note">Cada jornada guarda o próprio caminho: fase, memórias, tarefas, chefes e descansos. Armas, trajes, encantamentos e a carteira continuam com o herói.</p>
+              <div class="journey-foot-actions">
+                <button id="btn-journeys-new" class="btn btn-primary" type="button">NOVA JORNADA <span>›</span></button>
+              </div>
+            </footer>
+          </div>
+        </section>
+
+        <section id="screen-journey-name" class="screen">
+          <div class="screen-inner journey-name-inner">
+            <header class="screen-head">
+              <button id="btn-journey-name-back" class="btn btn-back" type="button">‹ DIFICULDADE</button>
+              <div class="screen-title-block">
+                <p class="kicker">PASSO 3 DE 3</p>
+                <h2>Dê um nome à jornada</h2>
+                <p class="screen-sub">O Reino guarda até cinco caminhos por viajante. Este vai aparecer no título quando você voltar.</p>
+              </div>
+              <div class="head-spacer" aria-hidden="true"></div>
+            </header>
+
+            <form id="journey-name-form" class="journey-name-form" novalidate>
+              <div id="journey-name-preview" class="journey-name-preview"></div>
+              <label class="journey-name-field" for="journey-name-input">
+                <span>Nome da jornada</span>
+                <input id="journey-name-input" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Ex.: A última brasa">
+              </label>
+              <p class="journey-name-hint">Até 24 caracteres. Só letras, números e o espaço que você quiser.</p>
+              <p id="journey-name-error" class="journal-name-error" role="alert"></p>
+              <button id="btn-journey-name-start" class="btn btn-primary" type="submit">COMEÇAR JORNADA <span>›</span></button>
+            </form>
           </div>
         </section>
 
@@ -459,6 +518,7 @@
             <p class="kicker">A CHAMA ESPERA</p>
             <h2>Pausa</h2>
             <p class="modal-sub">O Reino não anda enquanto você respira.</p>
+            <p id="pause-journey" class="pause-journey"></p>
             <p id="pause-account" class="pause-account"></p>
             <div class="modal-actions">
               <button id="btn-resume" class="btn btn-primary" type="button">CONTINUAR</button>
@@ -479,6 +539,7 @@
               <div class="screen-title-block">
                 <p class="kicker">CADERNO DE PEDRO</p>
                 <h2>Memórias do Reino</h2>
+                <p id="journal-journey" class="journal-journey"></p>
                 <p id="journal-count" class="screen-sub">0 / 15 memórias encontradas</p>
               </div>
               <div class="head-spacer" aria-hidden="true"></div>
@@ -566,6 +627,7 @@
 
   <script src="js/config.js" defer></script>
   <script src="js/data.js" defer></script>
+  <script src="js/journeys.js" defer></script>
   <script src="js/api.js" defer></script>
   <script src="js/audio.js" defer></script>
   <script src="js/art.js" defer></script>
