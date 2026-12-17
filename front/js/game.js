@@ -1403,12 +1403,14 @@
     const b = level.boss;
     if (!ds || !b) return;
     if (ds.key === "vulto") {
-      const xs = [142, 318, 496];
+      // Os clones ficam espalhados sem nascer em cima do Vulto real (488).
+      const xs = [130, 270, 410];
       for (let i = 0; i < 3; i++) {
         ds.clones.push({
           boss: {
             key: "vulto", cfg: b.cfg, x: xs[i], y: b.hoverBase - b.h, w: b.w, h: b.h,
-            facing: 1, state: "idle", anim: i * 40, flash: 0, dead: false, phase: 1, vx: 0
+            facing: 1, state: "idle", anim: i * 40, flash: 0, dead: false, phase: 1, vx: 0,
+            ghost: true
           },
           baseX: xs[i],
           bob: i * 1.7
