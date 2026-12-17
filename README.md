@@ -55,7 +55,7 @@ Então abre o portal e espera lá dentro. A dimensão é uma **sala fixa de 640 
 | Ato | Dimensão | Chefe | Mecânica |
 | --- | --- | --- | --- |
 | I | Ruínas Antigas | Colosso | Três placas de pedra; erupções de espigões e chuva de rochas do Colosso |
-| I | Trilha Perdida | Vulto | Clones espectrais translúcidos ferem, mas só o Vulto sólido sangra; erupções de caveiras e tentáculos de fumaça |
+| I | Trilha Perdida | Vulto | Orbes sombrios, erupções de caveiras e tentáculos de fumaça |
 | I | Serra Sombria | Corvo Cinzento | Vento constante empurra; abrigue-se atrás das pedras e desvie dos bandos de pássaros e lâminas de vento |
 | I | Mina Enferrujada | Ferrugem | Âncoras magnéticas puxam você; jatos de chama das paredes e engrenagens em fogo |
 | I | Última Fronteira | Rei das Cinzas | Anel de fogo se fecha; esqueletos sobem das cinzas e a espada flamejante corta a fase 2 |

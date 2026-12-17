@@ -834,7 +834,7 @@
     if (b.flash > 0) ctx.globalAlpha = 0.78 + Math.random() * 0.2;
     if (alpha != null) ctx.globalAlpha = alpha;
     if (b.key === "colosso") drawColosso(ctx, b, time);
-    else if (b.key === "vulto") drawVulto(ctx, b, time, alpha);
+    else if (b.key === "vulto") drawVulto(ctx, b, time);
     else if (b.key === "corvo") drawCorvo(ctx, b, time);
     else if (b.key === "ferrugem") drawFerrugem(ctx, b, time);
     else if (b.key === "titao") drawTitao(ctx, b, time);
@@ -906,13 +906,9 @@
     if (b.phase === 2) art.glow(ctx, 0, -62, 55, "#7de7d8", 0.12);
   }
 
-  function drawVulto(ctx, b, time, alpha) {
+  function drawVulto(ctx, b, time) {
     const c = b.cfg.colors;
-    // O alpha recebido do chamador precisa sobreviver aos ajustes internos
-    // do sprite: é ele que separa os clones espectrais do Vulto verdadeiro.
-    const base = alpha == null ? 1 : alpha;
-    const ghost = !!b.ghost;
-    const float = Math.sin(time * 0.045) * 3 + (ghost ? Math.sin(time * 0.09 + b.x * 0.05) * 2 : 0);
+    const float = Math.sin(time * 0.045) * 3;
     ctx.translate(0, float);
     // manto
     ctx.fillStyle = c.cloak2;
@@ -941,11 +937,11 @@
     ctx.lineTo(10, -82);
     ctx.closePath(); ctx.fill();
     // fissuras de luz
-    ctx.globalAlpha = 0.4 * base;
+    ctx.globalAlpha = 0.4;
     ctx.fillStyle = c.glow;
     ctx.fillRect(-7, -55, 2, 18);
     ctx.fillRect(4, -42, 2, 12);
-    ctx.globalAlpha = base;
+    ctx.globalAlpha = 1;
     // crânio
     art.rect(ctx, -12, -101, 24, 17, c.bone);
     art.rect(ctx, -9, -84, 18, 6, c.bone);
@@ -953,7 +949,7 @@
     art.rect(ctx, 10, -98, 4, 9, c.bone);
     art.rect(ctx, -8, -94, 5, 4, c.eye);
     art.rect(ctx, 3, -94, 5, 4, c.eye);
-    art.glow(ctx, 0, -92, 28, c.eye, 0.25 * base);
+    art.glow(ctx, 0, -92, 28, c.eye, 0.25);
     art.rect(ctx, -4, -87, 8, 2, "#2b2620");
     art.rect(ctx, -2, -85, 4, 1, "#2b2620");
     // galhadas
@@ -976,27 +972,10 @@
     art.rect(ctx, 37, -50, 3, 10, c.bone);
     art.rect(ctx, 31, -50, 3, 9, c.bone);
     // névoa
-    ctx.globalAlpha = 0.22 * base;
+    ctx.globalAlpha = 0.22;
     art.pixelCircle(ctx, 0, -20, 30, c.cloak);
-    ctx.globalAlpha = base;
-    if (b.phase === 2) art.glow(ctx, 0, -70, 70, c.glow, 0.12 * base);
-    if (ghost) {
-      // Silhueta Fantasma: contorno claro e cauda de fumaça para o clone
-      // nunca se confundir com o Vulto real, que é sólido.
-      ctx.save();
-      ctx.globalAlpha = 0.5 * base;
-      ctx.strokeStyle = "#b9f2d0";
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 3]);
-      ctx.strokeRect(-16, -104, 32, 26);
-      ctx.setLineDash([]);
-      for (let k = 0; k < 4; k++) {
-        const wx = Math.sin(time * 0.05 + k * 1.8 + b.x * 0.03) * (10 + k * 4);
-        const wy = -8 + k * 5 + Math.sin(time * 0.08 + k) * 2;
-        art.rect(ctx, wx - 2, wy, 4, 3, k % 2 ? "#9be8a8" : "#bfe8d6");
-      }
-      ctx.restore();
-    }
+    ctx.globalAlpha = 1;
+    if (b.phase === 2) art.glow(ctx, 0, -70, 70, c.glow, 0.12);
   }
 
   function drawCorvo(ctx, b, time) {

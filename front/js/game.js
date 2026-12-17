@@ -1273,8 +1273,7 @@
       flameTimer: 0,
       flockTimer: 0,
       skeletonTimer: 0,
-      clones: [],
-      cloneTimer: 0,
+      orbTimer: 0,
       hazards: [],
       rocks: [],
       wind: null,
@@ -1297,6 +1296,7 @@
       ds.spikeTimer = 170;
     } else if (bossKey === "vulto") {
       ds.skullTimer = 230;
+      ds.orbTimer = 210;
     } else if (bossKey === "corvo") {
       ds.rocks = [
         { x: 148, y: GROUND_Y - 58, w: 38, h: 58 },
@@ -1402,22 +1402,7 @@
     const ds = level.dimensionState;
     const b = level.boss;
     if (!ds || !b) return;
-    if (ds.key === "vulto") {
-      // Os clones ficam espalhados sem nascer em cima do Vulto real (488).
-      const xs = [130, 270, 410];
-      for (let i = 0; i < 3; i++) {
-        ds.clones.push({
-          boss: {
-            key: "vulto", cfg: b.cfg, x: xs[i], y: b.hoverBase - b.h, w: b.w, h: b.h,
-            facing: 1, state: "idle", anim: i * 40, flash: 0, dead: false, phase: 1, vx: 0,
-            ghost: true
-          },
-          baseX: xs[i],
-          bob: i * 1.7
-        });
-      }
-      ds.cloneTimer = 210;
-    } else if (ds.key === "colosso") {
+    if (ds.key === "colosso") {
       b.armor = ds.armor;
       b.stun = 0;
     } else if (ds.key === "guardiao") {
@@ -2367,20 +2352,6 @@
         hitAny = true;
       }
     }
-    // Clones do Vulto: o golpe atravessa e o jogador vê que era falso.
-    if (!hitAny && level.isDimension && level.dimensionState && level.dimensionState.key === "vulto") {
-      const clones = level.dimensionState.clones;
-      for (let i = 0; i < clones.length; i++) {
-        const cb = clones[i].boss;
-        if (aabb(box, { x: cb.x, y: cb.y, w: cb.w, h: cb.h })) {
-          addFloater("FANTASMA", cb.x + cb.w / 2, cb.y - 6, "#9be8a8");
-          burst(cb.x + cb.w / 2, cb.y + cb.h / 2, "#9be8a8", 8, 1.5, 1, 0.04);
-          TP.audio.sfx("block");
-          hitAny = true;
-          break;
-        }
-      }
-    }
     const cx = p.x + p.w / 2 + p.facing * reach * 0.55;
     burst(cx, p.y + 20, hitAny ? "#ffd18a" : "#b9a47d", hitAny ? 9 : 3, 1.8, 2, 0.14);
     if (hitAny) {
@@ -3321,15 +3292,9 @@
         TP.audio.sfx("wave");
       }
     } else if (ds.key === "vulto") {
-      ds.clones.forEach(function (clone, i) {
-        const fake = clone.boss;
-        fake.x = clone.baseX + Math.sin((ds.t + i * 90) * 0.018) * 32 - fake.w / 2;
-        fake.y = (fake.cfg.hover || 218) - fake.h + Math.sin((ds.t + i * 60) * 0.04) * 8;
-        fake.anim++;
-      });
-      ds.cloneTimer--;
-      if (ds.cloneTimer <= 0) {
-        ds.cloneTimer = b && b.phase === 2 ? 115 : 170;
+      ds.orbTimer--;
+      if (ds.orbTimer <= 0) {
+        ds.orbTimer = b && b.phase === 2 ? 115 : 170;
         const cx = b.x + b.w / 2;
         const cy = b.y + b.h / 2;
         for (let i = 0; i < 2; i++) {
@@ -3338,18 +3303,6 @@
             x: cx, y: cy, vx: Math.cos(a) * 2.9, vy: Math.sin(a) * 2.9,
             kind: "orb", owner: "enemy", damage: 8 * state.run.diff.bossDmgMul,
             r: 5, life: 150, maxLife: 150, color: "#9be8a8"
-          });
-        }
-        // Os clones também ferem: só o Vulto verdadeiro sangra.
-        if (ds.clones.length) {
-          const clone = ds.clones[irand(0, ds.clones.length - 1)].boss;
-          const ccx = clone.x + clone.w / 2;
-          const ccy = clone.y + clone.h / 2;
-          const ca = Math.atan2((p.y + 18) - ccy, (p.x + p.w / 2) - ccx) + rand(-0.12, 0.12);
-          spawnProjectile({
-            x: ccx, y: ccy, vx: Math.cos(ca) * 2.6, vy: Math.sin(ca) * 2.6,
-            kind: "orb", owner: "enemy", damage: 6 * state.run.diff.bossDmgMul,
-            r: 4, life: 150, maxLife: 150, color: "#9be8a8"
           });
         }
         TP.audio.sfx("shoot");

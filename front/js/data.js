@@ -1530,12 +1530,12 @@
       name: "Trilha Perdida",
       sub: "O bosque onde cada sombra aprendeu a falar",
       theme: "forest",
-      mechanicHint: "Os clones são espectros translúcidos: ferem, mas só o Vulto sólido sangra. Saia das erupções de caveiras e dos tentáculos de fumaça.",
+      mechanicHint: "Desvie dos orbes, das erupções de caveiras e dos tentáculos de fumaça.",
       bossX: 488,
       platforms: [{ x: 120, y: 240, w: 92 }, { x: 428, y: 240, w: 92 }, { x: 278, y: 176, w: 84 }],
       lore: "A trilha não existe no mapa. Ela existe na memória de quem se perdeu — e agora você está dentro dela.",
       outro: [
-        "Pedro: Os clones sumiram. Só havia uma voz no fim, e ela não pediu para ficar.",
+        "Pedro: Só havia uma voz no fim, e ela não pediu para ficar.",
         "Pedro: A clareira está quieta. É o som mais alto que a floresta já fez."
       ],
       campName: "Clareira dos Sussurros",

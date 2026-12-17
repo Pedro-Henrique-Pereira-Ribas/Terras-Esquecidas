@@ -99,16 +99,6 @@
         if (!e.dead) TP.sprites.drawEnemy(ctx, e, level.def.theme);
       }
 
-      // clones do Vulto (atrás do chefe verdadeiro): espectrais e translúcidos
-      if (level.isDimension && level.dimensionState && level.dimensionState.clones &&
-          level.boss && !level.boss.dead) {
-        const clones = level.dimensionState.clones;
-        for (let i = 0; i < clones.length; i++) {
-          const ghostAlpha = 0.34 + Math.sin(t * 0.06 + i * 1.7) * 0.06;
-          TP.sprites.drawBoss(ctx, clones[i].boss, t, ghostAlpha);
-        }
-      }
-
       // chefe
       if (level.boss && !level.boss.dead) TP.sprites.drawBoss(ctx, level.boss, t);
 
