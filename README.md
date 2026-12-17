@@ -54,16 +54,18 @@ Então abre o portal e espera lá dentro. A dimensão é uma **sala fixa de 640 
 
 | Ato | Dimensão | Chefe | Mecânica |
 | --- | --- | --- | --- |
-| I | Ruínas Antigas | Colosso | Três placas de pedra; quebre as placas para ferir o corpo |
-| I | Trilha Perdida | Vulto | Clones ferem, mas só o Vulto verdadeiro sangra |
-| I | Serra Sombria | Corvo Cinzento | Vento constante empurra; abrigue-se atrás das pedras |
-| I | Mina Enferrujada | Ferrugem | Âncoras magnéticas puxam você; resista ao puxão |
-| I | Última Fronteira | Rei das Cinzas | Anel de fogo se fecha; fique perto do centro |
+| I | Ruínas Antigas | Colosso | Três placas de pedra; erupções de espigões e chuva de rochas do Colosso |
+| I | Trilha Perdida | Vulto | Clones ferem, mas só o Vulto verdadeiro sangra; erupções de caveiras e tentáculos de fumaça |
+| I | Serra Sombria | Corvo Cinzento | Vento constante empurra; abrigue-se atrás das pedras e desvie dos bandos de pássaros e lâminas de vento |
+| I | Mina Enferrujada | Ferrugem | Âncoras magnéticas puxam você; jatos de chama das paredes e engrenagens em fogo |
+| I | Última Fronteira | Rei das Cinzas | Anel de fogo se fecha; esqueletos sobem das cinzas e a espada flamejante corta a fase 2 |
 | II | Fábrica Abandonada | Titã Mecânico | Pistões esmagam; golpeie o núcleo quando ele abrir |
 | II | Cripta dos Antigos | Guardião Ancestral | Escudo cobre a frente; ataque pelas costas |
 | II | Deserto Esquecido | Faraó Maldito | O Faraó se move entre os espelhos; acerte quando reaparecer |
 | II | Fortaleza do Caos | Imperador do Vazio | Portais ligam as pontas da arena; use-os para encurtar distância |
 | II | Ilhas Celestiais | Arcanjo Caído | Derrube as duas asas para trazer o Arcanjo ao chão |
+
+Cada portal tem uma silhueta própria — arco de pedra, lua de fumaça, asas de vento, engrenagem, coroa em chamas, fornalha hexagonal, templo, espelho do deserto, fenda do vazio e halo celestial — e cada dimensão acrescenta uma assinatura visual ao cenário do tema. A segunda fase **sempre** começa com meia barra de vida: um golpe grande não pula mais a transição.
 
 A forja final do Rei acontece dentro da dimensão dele. Se você sair nesse ponto, a jornada retoma no portão da arena com a segunda fase liberada.
 

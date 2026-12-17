@@ -737,6 +737,218 @@
       ctx.globalAlpha = 1;
     }
 
+    drawDimensionSignature(ctx, level, time, color, pal);
+
+    ctx.restore();
+  }
+
+  function drawDimensionSignature(ctx, level, time, color, pal) {
+    const key = level.def && level.def.bossKey;
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    if (key === "colosso") {
+      // Um colosso petrificado vigia a sala; lascas flutuam ao redor.
+      ctx.fillStyle = "#3e4438";
+      art.rect(ctx, W / 2 - 92, 116, 184, 90, "#3e4438");
+      art.rect(ctx, W / 2 - 72, 94, 144, 34, "#4a5042");
+      art.rect(ctx, W / 2 - 96, 200, 192, 14, "#4a5042");
+      ctx.fillStyle = color;
+      art.rect(ctx, W / 2 - 48, 118, 10, 6, color);
+      art.rect(ctx, W / 2 + 38, 118, 10, 6, color);
+      art.rect(ctx, W / 2 - 12, 152, 24, 4, color);
+      for (let i = 0; i < 7; i++) {
+        const a = time * 0.011 + i * 1.7;
+        art.rect(ctx, W / 2 + Math.cos(a) * (110 + i * 5), 160 + Math.sin(a) * 54, 5, 5, pal.top || "#8d8a68");
+      }
+    } else if (key === "vulto") {
+      // Runa de crânio e tentáculos pendurados.
+      ctx.strokeStyle = "#8b5bd6";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(W / 2, 156, 92, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(W / 2, 156, 64, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 7; i++) {
+        const x = 70 + i * 84;
+        ctx.strokeStyle = i % 2 ? "#6f4a9e" : "#9be8a8";
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.quadraticCurveTo(x + 16, 48, x + 4, 94 + (i % 3) * 18);
+        ctx.stroke();
+      }
+      art.rect(ctx, W / 2 - 26, 132, 52, 38, "#2b2037");
+      art.rect(ctx, W / 2 - 18, 142, 12, 10, "#9be8a8");
+      art.rect(ctx, W / 2 + 6, 142, 12, 10, "#9be8a8");
+    } else if (key === "corvo") {
+      // Asas imensas e penas no céu.
+      for (let side = -1; side <= 1; side += 2) {
+        ctx.save();
+        ctx.scale(side, 1);
+        ctx.fillStyle = "#40566d";
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - 20, 96);
+        ctx.quadraticCurveTo(W / 2 + 110, 24, W / 2 + 210, 72);
+        ctx.quadraticCurveTo(W / 2 + 80, 82, W / 2 + 40, 138);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      for (let i = 0; i < 9; i++) {
+        const x = (i * 79 + time * 0.03) % W;
+        const y = 36 + (i * 53) % 150;
+        art.rect(ctx, x, y, 2, 9, "#cfe8ff");
+      }
+    } else if (key === "ferrugem") {
+      // Engrenagens gigantes e correntes.
+      for (let i = 0; i < 3; i++) {
+        const cx = 92 + i * 228;
+        const cy = 92 + (i % 2) * 58;
+        ctx.strokeStyle = "#6f675a";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 40 + i * 8, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let j = 0; j < 8; j++) {
+          const a = j * Math.PI / 4 + time * 0.004;
+          art.rect(ctx, cx + Math.cos(a) * (46 + i * 8) - 3, cy + Math.sin(a) * (46 + i * 8) - 3, 6, 6, "#6f675a");
+        }
+      }
+      ctx.strokeStyle = "#514c43";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 5; i++) {
+        const x = 50 + i * 136;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + Math.sin(time * 0.01 + i) * 9, 86);
+        ctx.stroke();
+      }
+    } else if (key === "rei") {
+      // Trono de cinzas e espada cravada.
+      ctx.fillStyle = "#2a1c1e";
+      art.rect(ctx, W / 2 - 70, 150, 140, GROUND_Y - 150, "#2a1c1e");
+      art.rect(ctx, W / 2 - 88, 134, 176, 18, "#352326");
+      art.rect(ctx, W / 2 - 54, 112, 108, 24, "#3d282a");
+      for (let i = -2; i <= 2; i++) {
+        art.rect(ctx, W / 2 + i * 26 - 3, 88 - Math.abs(i) * 10, 6, 26 + Math.abs(i) * 10, "#7a3a2a");
+      }
+      art.rect(ctx, W / 2 - 3, 160, 6, 160, "#8a6b45");
+      art.rect(ctx, W / 2 - 28, 196, 56, 5, "#8a6b45");
+      art.glow(ctx, W / 2, 230, 100, "#ff6a45", 0.12);
+    } else if (key === "titao") {
+      // Boca de fornalha e tubos.
+      ctx.fillStyle = "#2f2722";
+      art.rect(ctx, W / 2 - 108, 104, 216, GROUND_Y - 104, "#2f2722");
+      ctx.fillStyle = "#0d0a09";
+      ctx.beginPath();
+      ctx.arc(W / 2, 236, 82, Math.PI, 0);
+      ctx.lineTo(W / 2 + 82, GROUND_Y);
+      ctx.lineTo(W / 2 - 82, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+      art.glow(ctx, W / 2, 268, 82, "#ff9b4e", 0.22);
+      for (let i = 0; i < 4; i++) {
+        art.rect(ctx, 54 + i * 20, 0, 9, 90, "#4b4038");
+        art.rect(ctx, W - 126 + i * 20, 0, 9, 90, "#4b4038");
+      }
+    } else if (key === "guardiao") {
+      // Dois guardiões de pedra e o disco solar.
+      for (let side = -1; side <= 1; side += 2) {
+        const x = W / 2 + side * 220;
+        art.rect(ctx, x - 20, 178, 40, GROUND_Y - 178, "#4d493e");
+        art.rect(ctx, x - 26, 166, 52, 16, "#6d6754");
+        art.rect(ctx, x - 13, 128, 26, 44, "#5d584a");
+        art.rect(ctx, x - 17, 118, 34, 14, "#7d7661");
+        art.rect(ctx, x - 7, 136, 3, 8, "#d8c58a");
+        art.rect(ctx, x + 4, 136, 3, 8, "#d8c58a");
+      }
+      ctx.strokeStyle = "#d8c58a";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(W / 2, 96, 46, 0, Math.PI * 2);
+      ctx.stroke();
+      art.rect(ctx, W / 2 - 32, 94, 64, 4, "#d8c58a");
+    } else if (key === "farao") {
+      // Pirâmide, obeliscos e estilhaços de espelho.
+      ctx.fillStyle = "#3b2c20";
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - 140, GROUND_Y);
+      ctx.lineTo(W / 2, 82);
+      ctx.lineTo(W / 2 + 140, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+      art.rect(ctx, W / 2 - 46, 250, 92, 4, "#e8c36a");
+      for (let i = 0; i < 2; i++) {
+        const x = i === 0 ? 70 : W - 84;
+        art.rect(ctx, x, 154, 14, GROUND_Y - 154, "#5a4430");
+        art.rect(ctx, x - 4, 144, 22, 10, "#e8c36a");
+        art.rect(ctx, x + 5, 172, 4, 26, "#7fd8cf");
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = time * 0.02 + i * 1.1;
+        ctx.save();
+        ctx.translate(W / 2 + Math.cos(a) * 190, 140 + Math.sin(a * 0.8) * 80);
+        ctx.rotate(a);
+        ctx.fillStyle = i % 2 ? "#7fd8cf" : "#e8c36a";
+        ctx.fillRect(-3, -9, 6, 18);
+        ctx.restore();
+      }
+    } else if (key === "imperador") {
+      // Trono partido flutuando na fenda do vazio.
+      ctx.fillStyle = "#1b1328";
+      art.rect(ctx, W / 2 - 62, 176, 124, 22, "#1b1328");
+      art.rect(ctx, W / 2 - 74, 150, 22, 48, "#241a34");
+      art.rect(ctx, W / 2 + 52, 150, 22, 48, "#241a34");
+      art.rect(ctx, W / 2 - 22, 196, 8, 30, "#2e2145");
+      ctx.strokeStyle = "#b48cff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + 30, 0);
+      ctx.lineTo(W / 2 + 8, 70);
+      ctx.lineTo(W / 2 + 46, 126);
+      ctx.lineTo(W / 2 + 16, 210);
+      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = time * 0.015 + i * 1.4;
+        art.rect(ctx, W / 2 + Math.cos(a) * (160 + i * 3), 130 + Math.sin(a * 1.2) * 90, 4, 4, i % 2 ? "#7fe6ff" : "#b48cff");
+      }
+    } else if (key === "arcanjo") {
+      // Halo enorme, asas e ilhas suspensas.
+      art.glow(ctx, W / 2, 116, 180, "#fff0b0", 0.1);
+      ctx.strokeStyle = "#fff0b0";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(W / 2, 118, 86, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#d8d2ba";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(W / 2, 118, 106, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let side = -1; side <= 1; side += 2) {
+        ctx.save();
+        ctx.scale(side, 1);
+        ctx.fillStyle = "#a9a38c";
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - 24, 130);
+        ctx.quadraticCurveTo(W / 2 + 100, 56, W / 2 + 200, 102);
+        ctx.quadraticCurveTo(W / 2 + 70, 128, W / 2 + 30, 176);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      for (let i = 0; i < 4; i++) {
+        const x = 40 + i * 160;
+        art.rect(ctx, x, 218 + (i % 2) * 34, 58, 6, "#8a8470");
+        art.rect(ctx, x + 12, 224 + (i % 2) * 34, 34, 7, "#6f6a5a");
+      }
+      for (let i = 0; i < 10; i++) {
+        const x = (i * 67 + time * 0.05) % W;
+        const y = 30 + (i * 47 + time * 0.22) % 210;
+        art.rect(ctx, x, y, 2, 8, i % 2 ? "#fff6d8" : "#e7dfc4");
+      }
+    }
     ctx.restore();
   }
 
@@ -873,28 +1085,175 @@
           h: ds.portals[i].h,
           t: time + i * 40,
           color: i === 0 ? "#b48cff" : "#7fe6ff",
+          bossKey: "imperador",
+          variant: i,
           used: false
         }, time);
       }
     }
 
-    if (ds.key === "colosso" && ds.hazards) {
+    if (ds.hazards && ds.hazards.length) {
       for (let i = 0; i < ds.hazards.length; i++) {
         const hz = ds.hazards[i];
-        if (hz.warning > 0) {
+        if (hz.type === "rock") {
+          if (hz.warning > 0) {
+            ctx.save();
+            ctx.globalAlpha = 0.24 + Math.sin(time * 0.3) * 0.1;
+            ctx.strokeStyle = "#d8b06a";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(hz.x, GROUND_Y - 5, 18, 6, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            art.shadow(ctx, hz.x, GROUND_Y + 2, 14, 0.25);
+            art.pixelCircle(ctx, hz.x, hz.y, hz.r, "#7d806d");
+            art.pixelCircle(ctx, hz.x - 3, hz.y - 4, 5, "#9fa58f");
+            art.rect(ctx, hz.x + 2, hz.y + 2, 4, 3, "#4d5044");
+          }
+          continue;
+        }
+
+        if (hz.type === "spike") {
+          if (hz.warning > 0) {
+            ctx.save();
+            ctx.globalAlpha = 0.25 + Math.sin(time * 0.35) * 0.12;
+            ctx.strokeStyle = "#d8b06a";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(hz.x, GROUND_Y - 4, 22, 7, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(hz.x - 26, GROUND_Y);
+            ctx.lineTo(hz.x - 10, GROUND_Y - 5);
+            ctx.lineTo(hz.x + 4, GROUND_Y - 2);
+            ctx.lineTo(hz.x + 24, GROUND_Y - 7);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            const rise = Math.min(1, (hz.life || 0) / 8);
+            const fall = (hz.life || 0) > 30 ? Math.max(0, 1 - ((hz.life || 0) - 30) / 12) : 1;
+            const hgt = 58 * rise * fall;
+            if (hgt > 2) {
+              art.shadow(ctx, hz.x, GROUND_Y + 2, 22, 0.28);
+              for (let k = -1; k <= 1; k++) {
+                const sx = hz.x + k * 12;
+                const sh = hgt * (k === 0 ? 1 : 0.72);
+                ctx.fillStyle = k === 0 ? "#8d8a68" : "#6f715d";
+                ctx.beginPath();
+                ctx.moveTo(sx - 8, GROUND_Y);
+                ctx.lineTo(sx, GROUND_Y - sh);
+                ctx.lineTo(sx + 8, GROUND_Y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = "rgba(230,227,190,.28)";
+                ctx.fillRect(sx - 1, GROUND_Y - sh + 4, 2, Math.max(0, sh - 10));
+              }
+              art.glow(ctx, hz.x, GROUND_Y - 8, 34, color, 0.16);
+            }
+          }
+          continue;
+        }
+
+        if (hz.type === "skull") {
+          if (hz.warning > 0) {
+            ctx.save();
+            ctx.globalAlpha = 0.3 + Math.sin(time * 0.35) * 0.1;
+            ctx.strokeStyle = "#b98bff";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(hz.x, GROUND_Y - 5, 24, 8, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(hz.x, GROUND_Y - 5, 14, 5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            for (let k = 0; k < 3; k++) {
+              const a = k * Math.PI * 2 / 3 + time * 0.02;
+              art.rect(ctx, hz.x + Math.cos(a) * 20 - 2, GROUND_Y - 6 + Math.sin(a) * 5 - 2, 4, 4, "#c79bff");
+            }
+            ctx.restore();
+          } else {
+            const rise = Math.min(1, (hz.life || 0) / 16);
+            const fade = Math.max(0, 1 - Math.max(0, (hz.life || 0) - 16) / 14);
+            const baseY = GROUND_Y - 10 - rise * 30;
+            art.glow(ctx, hz.x, baseY, 34, "#b98bff", 0.24 * fade);
+            ctx.save();
+            ctx.globalAlpha = fade;
+            for (let k = -1; k <= 1; k++) {
+              const sx = hz.x + k * 13;
+              const sy = baseY + Math.abs(k) * 8;
+              ctx.fillStyle = k === 0 ? "#ded4bd" : "#b9ae97";
+              art.pixelCircle(ctx, sx, sy, 6, ctx.fillStyle);
+              art.rect(ctx, sx - 4, sy - 1, 3, 3, "#2a2233");
+              art.rect(ctx, sx + 2, sy - 1, 3, 3, "#2a2233");
+              art.rect(ctx, sx - 1, sy + 4, 2, 2, "#2a2233");
+              ctx.fillStyle = k % 2 ? "#8b5bd6" : "#c79bff";
+              art.rect(ctx, sx - 4, sy + 5, 8, 4 + (k + 1) * 2, ctx.fillStyle);
+            }
+            ctx.restore();
+          }
+          continue;
+        }
+
+        if (hz.type === "flame") {
+          const reach = 176;
+          if (hz.warning > 0) {
+            ctx.save();
+            ctx.globalAlpha = 0.1 + Math.sin(time * 0.4) * 0.04;
+            ctx.fillStyle = "#ff9b4e";
+            ctx.fillRect(hz.side > 0 ? 0 : W - reach, GROUND_Y - 48, reach, 48);
+            ctx.globalAlpha = 0.8;
+            ctx.strokeStyle = "#ffb066";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(hz.side > 0 ? 12 : W - 12, GROUND_Y - 24, 10 + Math.sin(time * 0.4) * 2, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            const fade = Math.min(1, (hz.life || 0) / 6) * Math.max(0, 1 - Math.max(0, (hz.life || 0) - 54) / 14);
+            ctx.save();
+            ctx.globalAlpha = 0.9 * fade;
+            for (let k = 0; k < 24; k++) {
+              const d = (k + 0.5) * (reach / 24);
+              const taper = 1 - (d / reach) * 0.35;
+              const hh = (30 + Math.sin(time * 0.22 + k * 0.7) * 7) * taper;
+              const bx = hz.side > 0 ? d : W - d;
+              ctx.fillStyle = k < 8 ? "#ffe08a" : k < 16 ? "#ffb04a" : "#ff6a3d";
+              ctx.fillRect(bx - reach / 48, GROUND_Y - hh, reach / 24 + 1, hh);
+              if (k % 3 === 0) {
+                ctx.globalAlpha = 0.35 * fade;
+                ctx.fillStyle = "#fff2c0";
+                ctx.fillRect(bx - 2, GROUND_Y - hh - 5, 4, 7);
+                ctx.globalAlpha = 0.9 * fade;
+              }
+            }
+            art.glow(ctx, hz.side > 0 ? 30 : W - 30, GROUND_Y - 26, 54, "#ff9b4e", 0.24 * fade);
+            ctx.restore();
+          }
+          continue;
+        }
+
+        if (hz.type === "grave") {
           ctx.save();
-          ctx.globalAlpha = 0.24 + Math.sin(time * 0.3) * 0.1;
-          ctx.strokeStyle = "#d8b06a";
+          ctx.globalAlpha = 0.4 + Math.sin(time * 0.3) * 0.14;
+          ctx.strokeStyle = "#c79bff";
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.ellipse(hz.x, GROUND_Y - 5, 18, 6, 0, 0, Math.PI * 2);
+          ctx.moveTo(hz.x - 18, GROUND_Y);
+          ctx.lineTo(hz.x - 8, GROUND_Y - 5);
+          ctx.lineTo(hz.x, GROUND_Y - 2);
+          ctx.lineTo(hz.x + 8, GROUND_Y - 8);
+          ctx.lineTo(hz.x + 20, GROUND_Y - 3);
           ctx.stroke();
           ctx.restore();
-        } else {
-          art.shadow(ctx, hz.x, GROUND_Y + 2, 14, 0.25);
-          art.pixelCircle(ctx, hz.x, hz.y, hz.r, "#7d806d");
-          art.pixelCircle(ctx, hz.x - 3, hz.y - 4, 5, "#9fa58f");
-          art.rect(ctx, hz.x + 2, hz.y + 2, 4, 3, "#4d5044");
+          art.glow(ctx, hz.x, GROUND_Y - 8, 28, "#ff8b52", 0.2);
+          for (let k = 0; k < 3; k++) {
+            ctx.globalAlpha = 0.3;
+            ctx.fillStyle = k % 2 ? "#ff8b52" : "#c79bff";
+            ctx.fillRect(hz.x - 10 + k * 9, GROUND_Y - 15 - ((time * 0.2 + k * 9) % 24), 2, 3);
+          }
+          ctx.globalAlpha = 1;
+          continue;
         }
       }
     }

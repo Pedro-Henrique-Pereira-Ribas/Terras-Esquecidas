@@ -571,6 +571,34 @@
     ctx.scale(e.dir || 1, 1);
     const walk = Math.sin((e.t || 0) * 0.17);
 
+    if (e.visual === "skeleton") {
+      // Esqueleto invocado pelo Rei: ossos claros e aura de brasa.
+      art.glow(ctx, 0, 8, 30, "#ff8b52", 0.24);
+      const fire = "#ff8b52";
+      art.rect(ctx, -8, 15, 4, 10 + walk * 2, "#b8a98a");
+      art.rect(ctx, 4, 15, 4, 10 - walk * 2, "#b8a98a");
+      art.rect(ctx, -9, 23, 7, 3, "#ded4bd");
+      art.rect(ctx, 2, 23, 7, 3, "#ded4bd");
+      art.rect(ctx, -9, 9, 18, 3, "#ded4bd");
+      art.rect(ctx, -8, 4, 5, 12, "#b8a98a");
+      art.rect(ctx, 3, 4, 5, 12, "#b8a98a");
+      art.rect(ctx, -7, 6, 14, 2, "#ded4bd");
+      art.rect(ctx, -6, 10, 12, 2, "#ded4bd");
+      art.rect(ctx, -6, -6, 12, 10, "#ded4bd");
+      art.rect(ctx, -7, -4, 14, 3, "#c9bda1");
+      art.rect(ctx, -4, -3, 3, 3, "#2a2233");
+      art.rect(ctx, 2, -3, 3, 3, "#2a2233");
+      art.rect(ctx, -2, 1, 4, 2, "#2a2233");
+      art.rect(ctx, -4, 4, 8, 2, "#8d816a");
+      // aura e faíscas
+      ctx.globalAlpha = 0.7;
+      art.rect(ctx, -11, -9, 3, 3, fire);
+      art.rect(ctx, 8, -5 + Math.sin(e.t * 0.2) * 2, 3, 4, fire);
+      art.rect(ctx, -3, -10, 2, 3, "#ffcf6e");
+      ctx.globalAlpha = 1;
+      return;
+    }
+
     if (e.type === "walker") {
       art.rect(ctx, -8, 14, 5, 8 + walk * 2, pal.dark);
       art.rect(ctx, 3, 14, 5, 8 - walk * 2, pal.dark);
@@ -1403,10 +1431,26 @@
     const c = b.cfg.colors;
     const float = Math.sin(time * 0.04) * 4;
     const wingSwing = Math.sin(time * 0.05) * 8;
-    // asas
+    // asas (as quebradas viram tocos de pena)
+    const broken = b.brokenWingSides || [];
     ctx.save();
     ctx.translate(0, -62 + float);
     for (let side = -1; side <= 1; side += 2) {
+      if (broken.indexOf(side) >= 0) {
+        ctx.fillStyle = c.wing2;
+        for (let f = 0; f < 2; f++) {
+          ctx.beginPath();
+          ctx.moveTo(side * 10, 0);
+          ctx.lineTo(side * (22 + f * 8), -6 - f * 4);
+          ctx.lineTo(side * (30 + f * 6), 4 + f * 3);
+          ctx.lineTo(side * (16 + f * 4), 8);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = f % 2 ? c.wing : c.wing2;
+        }
+        ctx.fillStyle = c.dark;
+        art.rect(ctx, side * 14 - 3, -4, 6, 9, c.dark);
+        continue;
+      }
       ctx.fillStyle = c.wing;
       for (let f = 0; f < 5; f++) {
         ctx.beginPath();
@@ -1584,6 +1628,114 @@
       }
       return;
     }
+    if (pr.kind === "skull") {
+      ctx.save();
+      ctx.translate(x, y);
+      const wob = Math.sin(time * 0.18 + x) * 2;
+      art.glow(ctx, 0, 0, 24, pr.color || "#c79bff", 0.3);
+      // chamas atrás da caveira
+      for (let i = 0; i < 3; i++) {
+        ctx.globalAlpha = 0.35 - i * 0.08;
+        art.rect(ctx, -4 + i - 2, 4 + i * 3 + wob, 8 - i * 1.5, 7, i === 0 ? "#8b5bd6" : "#c79bff");
+      }
+      ctx.globalAlpha = 1;
+      art.rect(ctx, -6, -7, 12, 10, "#ded4bd");
+      art.rect(ctx, -5, -8, 10, 2, "#f0e8d2");
+      art.rect(ctx, -4, -8, 3, 3, "#2a2233");
+      art.rect(ctx, 2, -8, 3, 3, "#2a2233");
+      art.rect(ctx, -2, -3, 4, 3, "#2a2233");
+      art.rect(ctx, -3, 3, 2, 3, "#ded4bd");
+      art.rect(ctx, 2, 3, 2, 3, "#ded4bd");
+      ctx.restore();
+      return;
+    }
+    if (pr.kind === "crescent") {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(pr.vx < 0 ? -1 : 1, 1);
+      art.glow(ctx, 0, 0, 34, pr.color || "#9fc8ff", 0.34);
+      ctx.fillStyle = pr.color || "#9fc8ff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 21, -1.12, 1.12);
+      ctx.arc(-9, 0, 19, 1.06, -1.06, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.8)";
+      ctx.beginPath();
+      ctx.arc(1, 0, 17, -0.85, 0.85);
+      ctx.arc(-5, 0, 15, 0.9, -0.9, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.35;
+      art.rect(ctx, -24, -1, 10, 2, "#ffffff");
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      return;
+    }
+    if (pr.kind === "gear") {
+      ctx.save();
+      ctx.translate(x, y);
+      const rot = (pr.rot || 0) + time * 0.08;
+      ctx.rotate(rot);
+      art.glow(ctx, 0, 0, 28, pr.color || "#ffb066", 0.28);
+      ctx.fillStyle = "#3e3a35";
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 / 8) * i;
+        ctx.save();
+        ctx.rotate(a);
+        art.rect(ctx, -3, -15, 6, 6, "#6f675a");
+        ctx.restore();
+      }
+      art.pixelCircle(ctx, 0, 0, 12, "#6f675a");
+      art.pixelCircle(ctx, 0, 0, 9, pr.color || "#ffb066");
+      art.pixelCircle(ctx, 0, 0, 4, "#3e3a35");
+      art.rect(ctx, -1, -10, 2, 6, "rgba(255,255,255,.35)");
+      ctx.restore();
+      return;
+    }
+    if (pr.kind === "tendril") {
+      ctx.save();
+      const baseY = TP.art.GROUND_Y;
+      art.glow(ctx, x, baseY - 30, 30, pr.color || "#8b5bd6", 0.26);
+      for (let i = 0; i < 5; i++) {
+        const sway = Math.sin(time * 0.1 + i * 1.4 + x * 0.03) * (2 + i * 0.8);
+        const yy = baseY - 6 - i * 9;
+        const ww = 16 - i * 2;
+        ctx.globalAlpha = 0.78 - i * 0.08;
+        art.rect(ctx, x - ww / 2 + sway, yy, ww, 10, i > 2 ? "#c79bff" : (pr.color || "#8b5bd6"));
+        art.rect(ctx, x - ww / 4 + sway, yy - 2, ww / 2, 3, "rgba(230,210,255,.5)");
+      }
+      // braços laterais do tentáculo
+      ctx.strokeStyle = pr.color || "#8b5bd6";
+      ctx.lineWidth = 3;
+      for (let side = -1; side <= 1; side += 2) {
+        ctx.beginPath();
+        ctx.moveTo(x + side * 4, baseY - 16);
+        ctx.quadraticCurveTo(x + side * 20, baseY - 34 + Math.sin(time * 0.09 + side) * 5, x + side * 14, baseY - 48);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      return;
+    }
+    if (pr.kind === "bird") {
+      ctx.save();
+      ctx.translate(x, y);
+      const flap = Math.sin(time * 0.35 + x * 0.08) * 4;
+      ctx.scale(pr.vx < 0 ? -1 : 1, 1);
+      art.glow(ctx, 0, 0, 18, pr.color || "#9fc8ff", 0.18);
+      art.rect(ctx, -8, -2, 16, 4, "#dbe7f7");
+      art.rect(ctx, 5, -3, 4, 3, "#f4f8ff");
+      art.rect(ctx, 8, -1, 3, 2, "#e8c36a");
+      art.rect(ctx, -3, -6 - flap * 0.4, 5, 3, pr.color || "#9fc8ff");
+      art.rect(ctx, -12, -8 - flap, 10, 4, "#cfe0f7");
+      art.rect(ctx, -13, -5 - flap, 5, 2, "#9fc8ff");
+      art.rect(ctx, -3, 3 + flap * 0.4, 5, 3, "#7fa9d8");
+      art.rect(ctx, -13, 4 + flap, 10, 4, "#a9c9ec");
+      art.rect(ctx, -3, -1, 2, 2, "#2c3442");
+      ctx.restore();
+      return;
+    }
     // orb / wisp / spit
     const r = pr.r || 6;
     art.glow(ctx, x, y, r * 3.4, pr.color || "#ffb06e", 0.32);
@@ -1678,6 +1830,513 @@
   /* ============================================================
      PORTAL E RETRATO DE CHEFE
      ============================================================ */
+  /* Cada chefe abre um portal com silhueta própria. O desenho é
+     procedural, mas a leitura (pedra, fumaça, vento, engrenagem,
+     chama, forja, templo, espelho, vazio, asa) muda por completo. */
+  const PORTAL_STYLES = {};
+
+  function portalShadow(ctx, w, h) {
+    art.shadow(ctx, 0, h / 2 + 2, w * 0.58, 0.3);
+  }
+
+  function portalCore(ctx, rx, ry, color, alpha) {
+    art.glow(ctx, 0, 0, Math.max(rx, ry) * 2.2, color, alpha == null ? 0.2 : alpha);
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, Math.max(rx, ry));
+    g.addColorStop(0, "rgba(255,255,255,.42)");
+    g.addColorStop(0.42, color);
+    g.addColorStop(1, "rgba(8,6,12,.88)");
+    ctx.globalAlpha = 0.82;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function portalRunes(ctx, w, h, color, time, count) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.65;
+    for (let i = 0; i < (count || 6); i++) {
+      const a = i * Math.PI * 2 / (count || 6) + time * 0.018;
+      const rx = w * 0.52;
+      const ry = h * 0.42;
+      ctx.fillRect(Math.cos(a) * rx - 2, Math.sin(a) * ry - 2, 4, 4);
+    }
+    ctx.restore();
+  }
+
+  PORTAL_STYLES.colosso = function (ctx, w, h, t, color) {
+    portalShadow(ctx, w, h);
+    portalCore(ctx, w * 0.3, h * 0.33, "#405f43", 0.18);
+    const stone = "#666655";
+    const stoneLit = "#8d8a68";
+    const stoneDark = "#3f4136";
+    // pilares em blocos
+    for (let side = -1; side <= 1; side += 2) {
+      const px = side * w * 0.39 - w * 0.1;
+      for (let i = 0; i < 3; i++) {
+        art.rect(ctx, px, -h * 0.28 + i * h * 0.24, w * 0.2, h * 0.22, i === 1 ? stone : stoneDark);
+        art.rect(ctx, px + 1, -h * 0.26 + i * h * 0.24, w * 0.17, 2, stoneLit);
+      }
+    }
+    // lintel e arco de pedra
+    art.rect(ctx, -w * 0.52, -h * 0.43, w * 1.04, h * 0.11, stone);
+    art.rect(ctx, -w * 0.46, -h * 0.47, w * 0.92, h * 0.05, stoneLit);
+    art.rect(ctx, -w * 0.52, -h * 0.32, w * 0.08, h * 0.11, stoneDark);
+    art.rect(ctx, w * 0.44, -h * 0.32, w * 0.08, h * 0.11, stoneDark);
+    // rachaduras com seiva antiga
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.2, -h * 0.43);
+    ctx.lineTo(-w * 0.14, -h * 0.36);
+    ctx.lineTo(-w * 0.2, -h * 0.31);
+    ctx.lineTo(-w * 0.11, -h * 0.26);
+    ctx.moveTo(w * 0.16, -h * 0.42);
+    ctx.lineTo(w * 0.22, -h * 0.37);
+    ctx.lineTo(w * 0.15, -h * 0.33);
+    ctx.stroke();
+    ctx.restore();
+    // musgo escorrendo
+    art.rect(ctx, -w * 0.36, -h * 0.33, 4, h * 0.18, "#6b7e4f");
+    art.rect(ctx, w * 0.33, -h * 0.33, 3, h * 0.12, "#738b55");
+    art.rect(ctx, -w * 0.08, -h * 0.44, 6, h * 0.08, "#5f7347");
+    // poeira que sobe
+    for (let i = 0; i < 5; i++) {
+      const yy = h * 0.38 - ((t * 0.35 + i * 17) % (h * 0.7));
+      const xx = Math.sin(t * 0.03 + i * 2) * w * 0.26;
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = color;
+      ctx.fillRect(xx, yy, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+    portalRunes(ctx, w, h, color, t, 4);
+  };
+
+  PORTAL_STYLES.vulto = function (ctx, w, h, t, color) {
+    portalShadow(ctx, w, h);
+    portalCore(ctx, w * 0.28, h * 0.35, "#4b2f6e", 0.24);
+    // silhueta de lágrima/olho vertical
+    ctx.save();
+    ctx.strokeStyle = "#8b5bd6";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -h * 0.48);
+    ctx.quadraticCurveTo(w * 0.4, -h * 0.18, w * 0.26, h * 0.3);
+    ctx.quadraticCurveTo(0, h * 0.48, -w * 0.26, h * 0.3);
+    ctx.quadraticCurveTo(-w * 0.4, -h * 0.18, 0, -h * 0.48);
+    ctx.stroke();
+    ctx.restore();
+    // foices/crescentes laterais
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.strokeStyle = "#b98bff";
+      ctx.globalAlpha = 0.8;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(w * 0.18, 0, h * 0.34, -1.25, 1.25);
+      ctx.stroke();
+      ctx.strokeStyle = "#4b2f6e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(w * 0.24, 0, h * 0.27, -1.15, 1.15);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // crânio-selo no topo
+    art.glow(ctx, 0, -h * 0.36, 20, "#c79bff", 0.28);
+    art.rect(ctx, -6, -h * 0.43, 12, 10, "#ded4bd");
+    art.rect(ctx, -4, -h * 0.43 + 3, 3, 3, "#2a2233");
+    art.rect(ctx, 2, -h * 0.43 + 3, 3, 3, "#2a2233");
+    art.rect(ctx, -2, -h * 0.43 + 7, 4, 2, "#2a2233");
+    // olhos verdes flutuando
+    ctx.globalAlpha = 0.8;
+    art.rect(ctx, -w * 0.2, -h * 0.08, 4, 2, "#9be8a8");
+    art.rect(ctx, w * 0.14, h * 0.04, 4, 2, "#9be8a8");
+    // névoa
+    for (let i = 0; i < 6; i++) {
+      const a = t * 0.02 + i * 1.3;
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = "#9be8a8";
+      ctx.fillRect(Math.cos(a) * w * 0.34, h * 0.36 - ((t * 0.2 + i * 13) % (h * 0.6)), 3, 3);
+    }
+    ctx.globalAlpha = 1;
+    portalRunes(ctx, w, h, "#b98bff", t, 5);
+  };
+
+  PORTAL_STYLES.corvo = function (ctx, w, h, t, color) {
+    portalShadow(ctx, w, h);
+    portalCore(ctx, w * 0.3, h * 0.34, "#4c7fa8", 0.24);
+    // asas abertas
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.fillStyle = "#8fb6d6";
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.1, -h * 0.1);
+      ctx.quadraticCurveTo(w * 0.55, -h * 0.42, w * 0.68, -h * 0.12);
+      ctx.quadraticCurveTo(w * 0.55, -h * 0.2, w * 0.42, -h * 0.04);
+      ctx.quadraticCurveTo(w * 0.55, h * 0.08, w * 0.68, h * 0.28);
+      ctx.quadraticCurveTo(w * 0.42, h * 0.06, w * 0.1, h * 0.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    // anéis de vento girando
+    ctx.save();
+    ctx.strokeStyle = "#cfe8ff";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      ctx.globalAlpha = 0.55 - i * 0.12;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * (0.34 + i * 0.07), h * (0.3 + i * 0.05), i * 0.6 + t * 0.01, 0.3, Math.PI * 1.7);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // penas soltas
+    for (let i = 0; i < 4; i++) {
+      const a = t * 0.03 + i * 1.7;
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = i % 2 ? "#cfe8ff" : "#8fb6d6";
+      ctx.fillRect(Math.cos(a) * w * 0.46 - 2, Math.sin(a * 0.7) * h * 0.36, 3, 7);
+    }
+    ctx.globalAlpha = 1;
+    portalRunes(ctx, w, h, "#8fc7ff", t, 6);
+  };
+
+  PORTAL_STYLES.ferrugem = function (ctx, w, h, t, color) {
+    portalShadow(ctx, w, h);
+    portalCore(ctx, w * 0.3, h * 0.3, "#8a4c25", 0.24);
+    // engrenagem externa
+    ctx.save();
+    ctx.rotate(t * 0.006);
+    ctx.fillStyle = "#6f675a";
+    for (let i = 0; i < 10; i++) {
+      ctx.save();
+      ctx.rotate(Math.PI * 2 / 10 * i);
+      art.rect(ctx, -4, -h * 0.43, 8, 10, "#6f675a");
+      ctx.restore();
+    }
+    ctx.strokeStyle = "#9b917e";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.min(w, h) * 0.36, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#ffb066";
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.min(w, h) * 0.29, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    // rebites e núcleo de fornalha
+    ctx.globalAlpha = 0.9;
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 + t * 0.01;
+      art.pixelCircle(ctx, Math.cos(a) * w * 0.29, Math.sin(a) * h * 0.27, 2, "#d6cdb6");
+    }
+    ctx.globalAlpha = 1;
+    // chaminés e fumaça
+    art.rect(ctx, -w * 0.42, h * 0.3, w * 0.12, h * 0.18, "#514c43");
+    art.rect(ctx, w * 0.3, h * 0.3, w * 0.12, h * 0.18, "#514c43");
+    for (let i = 0; i < 4; i++) {
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = "#d6cdb6";
+      ctx.fillRect(-w * 0.4 + Math.sin(t * 0.04 + i) * 5, h * 0.2 - ((t * 0.3 + i * 11) % (h * 0.4)), 5, 5);
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  PORTAL_STYLES.rei = function (ctx, w, h, t, color) {
+    portalShadow(ctx, w, h);
+    portalCore(ctx, w * 0.28, h * 0.35, "#7d2f25", 0.24);
+    // arco gótico
+    ctx.save();
+    ctx.fillStyle = "#4a3530";
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, h * 0.42);
+    ctx.lineTo(-w * 0.5, -h * 0.08);
+    ctx.quadraticCurveTo(-w * 0.46, -h * 0.48, 0, -h * 0.54);
+    ctx.quadraticCurveTo(w * 0.46, -h * 0.48, w * 0.5, -h * 0.08);
+    ctx.lineTo(w * 0.5, h * 0.42);
+    ctx.lineTo(w * 0.34, h * 0.42);
+    ctx.lineTo(w * 0.34, -h * 0.06);
+    ctx.quadraticCurveTo(w * 0.3, -h * 0.36, 0, -h * 0.42);
+    ctx.quadraticCurveTo(-w * 0.3, -h * 0.36, -w * 0.34, -h * 0.06);
+    ctx.lineTo(-w * 0.34, h * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    // espada vertical atrás do fogo
+    art.rect(ctx, -2, -h * 0.5, 4, h * 0.82, "#c9b58c");
+    art.rect(ctx, -w * 0.14, -h * 0.2, w * 0.28, 4, "#8a6b45");
+    art.rect(ctx, -3, -h * 0.56, 6, h * 0.08, "#f0cf7c");
+    // coroa de brasas
+    for (let i = -2; i <= 2; i++) {
+      const bx = i * w * 0.11;
+      const bh = (i === 0 ? h * 0.12 : Math.abs(i) === 1 ? h * 0.09 : h * 0.06);
+      ctx.fillStyle = i === 0 ? "#ffcf6e" : "#b04a2e";
+      ctx.beginPath();
+      ctx.moveTo(bx - 4, -h * 0.47);
+      ctx.lineTo(bx, -h * 0.47 - bh);
+      ctx.lineTo(bx + 4, -h * 0.47);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // brasas subindo
+    for (let i = 0; i < 7; i++) {
+      const yy = h * 0.4 - ((t * 0.5 + i * 19) % (h * 0.9));
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = i % 2 ? "#ffb066" : "#ff6a3d";
+      ctx.fillRect(Math.sin(t * 0.04 + i * 2) * w * 0.28, yy, 2, 3);
+    }
+    ctx.globalAlpha = 1;
+    portalRunes(ctx, w, h, "#ff8a45", t, 5);
+  };
+
+  PORTAL_STYLES.titao = function (ctx, w, h, t, color) {
+    portalShadow(ctx, w, h);
+    portalCore(ctx, w * 0.28, h * 0.3, "#6b4523", 0.22);
+    // moldura hexagonal
+    ctx.save();
+    ctx.strokeStyle = "#8d8676";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI / 3 * i - Math.PI / 2;
+      const px = Math.cos(a) * w * 0.5;
+      const py = Math.sin(a) * h * 0.44;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.strokeStyle = "#b9b09a";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    // pistões laterais
+    for (let side = -1; side <= 1; side += 2) {
+      const px = side * w * 0.48 - 4;
+      art.rect(ctx, px, -h * 0.14, 8, h * 0.28, "#514c43");
+      art.rect(ctx, px, -h * 0.1 + Math.sin(t * 0.12 + side) * 4, 8, h * 0.08, "#ffb066");
+    }
+    // grelha da fornalha
+    for (let i = 0; i < 4; i++) {
+      art.rect(ctx, -w * 0.24, -h * 0.16 + i * h * 0.09, w * 0.48, 4, "#3e3a35");
+    }
+    ctx.globalAlpha = 0.6;
+    art.glow(ctx, 0, h * 0.08, w * 0.5, "#ff9b4e", 0.25);
+    ctx.globalAlpha = 1;
+    // parafusos
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI / 3 * i - Math.PI / 2;
+      art.pixelCircle(ctx, Math.cos(a) * w * 0.42, Math.sin(a) * h * 0.36, 2, "#d6cdb6");
+    }
+  };
+
+  PORTAL_STYLES.guardiao = function (ctx, w, h, t, color) {
+    portalShadow(ctx, w, h);
+    portalCore(ctx, w * 0.26, h * 0.3, "#5f5a3e", 0.2);
+    // colunas
+    for (let side = -1; side <= 1; side += 2) {
+      const px = side * w * 0.4;
+      art.rect(ctx, px - w * 0.08, -h * 0.3, w * 0.16, h * 0.72, "#8d8676");
+      art.rect(ctx, px - w * 0.1, -h * 0.34, w * 0.2, h * 0.06, "#b9b09a");
+      art.rect(ctx, px - w * 0.1, h * 0.38, w * 0.2, h * 0.06, "#b9b09a");
+      art.rect(ctx, px - w * 0.02, -h * 0.24, 2, h * 0.56, "#6f675a");
+    }
+    // frontão
+    ctx.fillStyle = "#8d8676";
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.55, -h * 0.32);
+    ctx.lineTo(0, -h * 0.54);
+    ctx.lineTo(w * 0.55, -h * 0.32);
+    ctx.closePath();
+    ctx.fill();
+    art.rect(ctx, -w * 0.56, -h * 0.33, w * 1.12, h * 0.05, "#b9b09a");
+    // disco solar e olho
+    art.glow(ctx, 0, -h * 0.1, w * 0.55, "#f0cf7c", 0.26);
+    ctx.strokeStyle = "#f0cf7c";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, -h * 0.1, Math.min(w, h) * 0.21, 0, Math.PI * 2);
+    ctx.stroke();
+    art.rect(ctx, -w * 0.13, -h * 0.12, w * 0.26, 3, "#f0cf7c");
+    art.rect(ctx, -5, -h * 0.12, 4, 4, "#fff6d8");
+    // raios
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + t * 0.01;
+      ctx.globalAlpha = 0.5;
+      art.rect(ctx, Math.cos(a) * w * 0.3 - 1, -h * 0.1 + Math.sin(a) * h * 0.24, 3, 3, "#f0cf7c");
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  PORTAL_STYLES.farao = function (ctx, w, h, t, color) {
+    portalShadow(ctx, w, h);
+    portalCore(ctx, w * 0.27, h * 0.31, "#256b69", 0.22);
+    // losango/moldura de espelho
+    ctx.save();
+    ctx.strokeStyle = "#e8c36a";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -h * 0.52);
+    ctx.lineTo(w * 0.5, -h * 0.04);
+    ctx.lineTo(0, h * 0.44);
+    ctx.lineTo(-w * 0.5, -h * 0.04);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.strokeStyle = "#7fd8cf";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -h * 0.4);
+    ctx.lineTo(w * 0.39, -h * 0.03);
+    ctx.lineTo(0, h * 0.33);
+    ctx.lineTo(-w * 0.39, -h * 0.03);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+    // pirâmide/ankh no topo
+    ctx.fillStyle = "#e8c36a";
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.12, -h * 0.52);
+    ctx.lineTo(0, -h * 0.64);
+    ctx.lineTo(w * 0.12, -h * 0.52);
+    ctx.closePath();
+    ctx.fill();
+    art.rect(ctx, -2, -h * 0.5, 4, h * 0.09, "#7fd8cf");
+    // espelhos flutuantes
+    for (let i = 0; i < 3; i++) {
+      const a = t * 0.03 + i * 2.1;
+      const xx = Math.cos(a) * w * 0.44;
+      const yy = Math.sin(a * 0.7) * h * 0.3;
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = "#9fe8df";
+      ctx.beginPath();
+      ctx.moveTo(xx, yy - 6);
+      ctx.lineTo(xx + 4, yy);
+      ctx.lineTo(xx, yy + 6);
+      ctx.lineTo(xx - 4, yy);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  PORTAL_STYLES.imperador = function (ctx, w, h, t, color, variant) {
+    portalShadow(ctx, w, h);
+    const hue = variant === 1 ? "#7fe6ff" : "#b48cff";
+    portalCore(ctx, w * 0.24, h * 0.34, "#24183d", 0.26);
+    // fenda vertical irregular
+    ctx.save();
+    ctx.fillStyle = "#151020";
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.12, -h * 0.5);
+    ctx.lineTo(w * 0.05, -h * 0.38);
+    ctx.lineTo(-w * 0.08, -h * 0.2);
+    ctx.lineTo(w * 0.12, -h * 0.06);
+    ctx.lineTo(w * 0.02, h * 0.14);
+    ctx.lineTo(w * 0.13, h * 0.34);
+    ctx.lineTo(-w * 0.04, h * 0.5);
+    ctx.lineTo(-w * 0.2, h * 0.28);
+    ctx.lineTo(-w * 0.1, h * 0.1);
+    ctx.lineTo(-w * 0.22, -h * 0.1);
+    ctx.lineTo(-w * 0.06, -h * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = hue;
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+    // arcos orbitais
+    ctx.save();
+    ctx.strokeStyle = hue;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 2; i++) {
+      ctx.globalAlpha = 0.55 - i * 0.15;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * (0.44 + i * 0.08), h * (0.4 + i * 0.06), (i ? -0.5 : 0.5) + t * 0.006, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // estilhaços
+    for (let i = 0; i < 7; i++) {
+      const a = t * 0.02 + i * 0.9;
+      const xx = Math.cos(a) * w * (0.46 + (i % 3) * 0.05);
+      const yy = Math.sin(a * 1.3) * h * 0.44;
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = i % 2 ? hue : "#e8e0ff";
+      ctx.beginPath();
+      ctx.moveTo(xx, yy - 4);
+      ctx.lineTo(xx + 3, yy);
+      ctx.lineTo(xx, yy + 4);
+      ctx.lineTo(xx - 3, yy);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    portalRunes(ctx, w, h, hue, t, 7);
+  };
+
+  PORTAL_STYLES.arcanjo = function (ctx, w, h, t, color) {
+    portalShadow(ctx, w, h);
+    portalCore(ctx, w * 0.27, h * 0.32, "#c9b98a", 0.26);
+    // halo
+    art.glow(ctx, 0, -h * 0.42, w * 0.65, "#fff0b0", 0.28);
+    ctx.strokeStyle = "#fff0b0";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(0, -h * 0.42, w * 0.3, h * 0.09, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,246,216,.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -h * 0.42, w * 0.38, h * 0.13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // asas
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.fillStyle = "#e7dfc4";
+      ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.1, -h * 0.2);
+      ctx.quadraticCurveTo(w * 0.48, -h * 0.45, w * 0.62, -h * 0.18);
+      ctx.quadraticCurveTo(w * 0.4, -h * 0.22, w * 0.27, -h * 0.02);
+      ctx.quadraticCurveTo(w * 0.46, h * 0.02, w * 0.6, h * 0.2);
+      ctx.quadraticCurveTo(w * 0.3, h * 0.12, w * 0.1, h * 0.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#f0cf7c";
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.14, -h * 0.08);
+      ctx.quadraticCurveTo(w * 0.34, -h * 0.12, w * 0.42, -h * 0.02);
+      ctx.quadraticCurveTo(w * 0.3, 0, w * 0.14, h * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    // porta de luz
+    art.rect(ctx, -w * 0.17, -h * 0.2, w * 0.34, h * 0.58, "rgba(255,246,216,.16)");
+    // penas caindo
+    for (let i = 0; i < 5; i++) {
+      const yy = h * 0.44 - ((t * 0.24 + i * 16) % (h * 0.9));
+      const xx = Math.sin(t * 0.03 + i * 1.8) * w * 0.4;
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = i % 2 ? "#fff6d8" : "#e7dfc4";
+      ctx.fillRect(xx, yy, 2, 6);
+    }
+    ctx.globalAlpha = 1;
+  };
+
   S.drawBossPortal = function (ctx, portal, time) {
     if (!portal) return;
     const x = portal.x + (portal.w || 60) / 2;
@@ -1686,38 +2345,29 @@
     const h = portal.h || 90;
     const color = portal.color || "#ff7d5c";
     const t = portal.t == null ? time : portal.t;
+    const style = PORTAL_STYLES[portal.bossKey || portal.style];
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
-    // anel externo pulsante
-    const pulse = 1 + Math.sin(t * 0.05) * 0.12;
-    ctx.globalAlpha = 0.35;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, w * pulse * 0.62, h * pulse * 0.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    // anel interno
-    ctx.globalAlpha = 0.75;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, w * 0.42, h * 0.38, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    // runas girando
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = color;
-    for (let i = 0; i < 6; i++) {
-      const a = i * Math.PI / 3 + t * 0.02;
-      const r = w * 0.5;
-      ctx.fillRect(Math.cos(a) * r - 2, Math.sin(a) * r * 0.55 - 2, 4, 4);
+    if (style) {
+      style(ctx, w, h, t, color, portal.variant || 0);
+    } else {
+      // portal genérico de segurança
+      portalShadow(ctx, w, h);
+      const pulse = 1 + Math.sin(t * 0.05) * 0.12;
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * pulse * 0.62, h * pulse * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.75;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * 0.42, h * 0.38, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      portalRunes(ctx, w, h, color, t, 6);
+      portalCore(ctx, w * 0.38, h * 0.34, color, 0.2);
     }
-    // brilho central
-    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, w * 0.45);
-    grad.addColorStop(0, "rgba(255,255,255,.35)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, w * 0.45, h * 0.42, 0, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
   };
 

@@ -1268,6 +1268,11 @@
       armor: 0,
       armorRegen: 0,
       rockTimer: 0,
+      spikeTimer: 0,
+      skullTimer: 0,
+      flameTimer: 0,
+      flockTimer: 0,
+      skeletonTimer: 0,
       clones: [],
       cloneTimer: 0,
       hazards: [],
@@ -1289,21 +1294,26 @@
     };
     if (bossKey === "colosso") {
       ds.armor = 3;
-      ds.rockTimer = 130;
+      ds.spikeTimer = 170;
+    } else if (bossKey === "vulto") {
+      ds.skullTimer = 230;
     } else if (bossKey === "corvo") {
       ds.rocks = [
         { x: 148, y: GROUND_Y - 58, w: 38, h: 58 },
         { x: 452, y: GROUND_Y - 58, w: 38, h: 58 }
       ];
       ds.wind = { dir: 1, timer: 0, strength: 0.055 };
+      ds.flockTimer = 200;
     } else if (bossKey === "ferrugem") {
       ds.anchors = [
         { x: 128, y: GROUND_Y - 18, r: 13, pulse: 0 },
         { x: 320, y: GROUND_Y - 18, r: 13, pulse: 0 },
         { x: 512, y: GROUND_Y - 18, r: 13, pulse: 0 }
       ];
+      ds.flameTimer = 210;
     } else if (bossKey === "rei") {
       ds.ring = { r: 300, min: 104, timer: 0, pulse: 0 };
+      ds.skeletonTimer = 270;
     } else if (bossKey === "titao") {
       ds.pistons = [
         { x: 118, h: 74, phase: 0 },
@@ -1467,8 +1477,9 @@
     initBoss(level);
     setupDimensionMechanic(level);
     if (level.boss) {
-      level.boss.timer = retry ? 100 : 160;
-      level.bossIntro = retry ? 80 : 160;
+      const phase2 = level.boss.phase === 2;
+      level.boss.timer = phase2 ? 70 : (retry ? 100 : 160);
+      level.bossIntro = phase2 ? 0 : (retry ? 80 : 160);
       state.bossIntro = level.bossIntro;
     }
     if (retry) {
@@ -1516,7 +1527,7 @@
       lastAttack: "", attackCount: 0, contactCd: 0, dead: false, deathTimer: 0,
       phaseTransitioned: phase2, slamPending: false, chargeDir: -1,
       hoverBase: (cfg.hover || 218), invuln: 0, summonCount: 0,
-      stun: 0, armor: 0, coreOpen: false
+      stun: 0, armor: 0, coreOpen: false, wingsBroken: false, brokenWingSides: []
     };
     level.boss = b;
     level.bossActive = true;
@@ -2752,6 +2763,7 @@
         if (wing.hp <= 0) {
           wing.hp = 0;
           wing.dead = true;
+          b.brokenWingSides = ds.wings.filter(function (w) { return w.dead; }).map(function (w) { return w.side; });
           state.camera.shake = 9;
           burst(b.x + b.w / 2 + wing.side * 30, b.y + 26, "#fff0b0", 26, 2.7, 3, 0.1);
           const left = ds.wings.some(function (w) { return !w.dead; });
@@ -2763,8 +2775,9 @@
             b.stun = 150;
             b.state = "idle";
             b.timer = 150;
-            b.hoverBase = GROUND_Y - b.h;
-            b.y = b.hoverBase - b.h;
+            // hoverBase é a linha dos pés voadores: para pousar, ela vira o chão.
+            b.hoverBase = GROUND_Y;
+            b.y = GROUND_Y - b.h;
             state.hitFlash = 16;
           }
         }
@@ -2786,7 +2799,9 @@
       healPlayer(Math.max(1, Math.round(dealt * 0.13)));
     }
     if (b.hp <= 0) {
-      if ((b.cfg.final || b.cfg.act2Final) && b.phase === 1 && !b.phaseTransitioned) {
+      // Nenhum chefe morre antes de mostrar a segunda fase: um golpe
+      // gigante não pode pular a transição para os 50% de vida.
+      if (b.phase === 1 && !b.phaseTransitioned) {
         b.hp = 1;
       } else {
         b.hp = 0;
@@ -2799,7 +2814,9 @@
       if (b.cfg.final) {
         triggerFinalForge(b);
       } else {
-        if (b.cfg.act2Final) b.hp = Math.ceil(b.maxHp * 0.5);
+        // A segunda fase sempre começa com meia barra, mesmo quando o
+        // golpe que atravessou a metade foi maior que a vida restante.
+        b.hp = Math.ceil(b.maxHp * 0.5);
         b.phase = 2;
         b.state = "idle";
         b.timer = 45;
@@ -3173,6 +3190,34 @@
     TP.audio.sfx("wave");
   }
 
+  function spawnSkeleton(x, p) {
+    const level = state.level;
+    if (!level) return;
+    const e = createEnemy({
+      type: "walker",
+      x: clamp(x, 40, W - 52),
+      range: 128,
+      palette: {
+        dark: "#2a2233", body: "#b8a98a", body2: "#ddd3b5",
+        eye: "#ff8b52", accent: "#ff8b52", glow: "#ff8b52"
+      }
+    }, level.index, state.run.diff);
+    e.visual = "skeleton";
+    e.x = clamp(x - e.w / 2, 24, level.width - e.w - 24);
+    e.spawnX = e.x;
+    e.hp = Math.max(22, Math.round(e.hp * 0.42));
+    e.maxHp = e.hp;
+    e.damage *= 0.85;
+    e.speed *= 0.9;
+    e.y = GROUND_Y - e.h;
+    e.dir = p && p.x < e.x ? -1 : 1;
+    level.enemies.push(e);
+    burst(e.x + e.w / 2, GROUND_Y - 8, "#ff8b52", 18, 2.4, 2, 0.06);
+    burst(e.x + e.w / 2, GROUND_Y - 12, "#6a4a86", 10, 2, 2, 0.05);
+    state.camera.shake = Math.max(state.camera.shake, 4);
+    TP.audio.sfx("boss");
+  }
+
   function updateDimensionWorld(level, b, p) {
     const ds = level && level.dimensionState;
     if (!ds || !p) return;
@@ -3181,29 +3226,97 @@
 
     for (let i = ds.hazards.length - 1; i >= 0; i--) {
       const hazard = ds.hazards[i];
-      if (hazard.type !== "rock") continue;
       if (hazard.warning > 0) { hazard.warning--; continue; }
-      hazard.vy = Math.min(9, (hazard.vy || 0) + 0.34);
-      hazard.y += hazard.vy;
-      if (aabb(p, { x: hazard.x - hazard.r, y: hazard.y - hazard.r, w: hazard.r * 2, h: hazard.r * 2 })) {
-        hurtPlayer(12 * state.run.diff.bossDmgMul, hazard.x);
-        ds.hazards.splice(i, 1);
+
+      if (hazard.type === "rock") {
+        hazard.vy = Math.min(9, (hazard.vy || 0) + 0.34);
+        hazard.y += hazard.vy;
+        if (aabb(p, { x: hazard.x - hazard.r, y: hazard.y - hazard.r, w: hazard.r * 2, h: hazard.r * 2 })) {
+          hurtPlayer(12 * state.run.diff.bossDmgMul, hazard.x);
+          ds.hazards.splice(i, 1);
+          continue;
+        }
+        if (hazard.y > GROUND_Y - 6) {
+          burst(hazard.x, GROUND_Y - 8, "#b7a373", 18, 2.3, 2, 0.08);
+          state.camera.shake = Math.max(state.camera.shake, 5);
+          ds.hazards.splice(i, 1);
+        }
         continue;
       }
-      if (hazard.y > GROUND_Y - 6) {
-        burst(hazard.x, GROUND_Y - 8, "#b7a373", 18, 2.3, 2, 0.08);
-        state.camera.shake = Math.max(state.camera.shake, 5);
+
+      if (hazard.type === "spike") {
+        // Erupção de pedra das Ruínas: cresce, machuca e recolhe.
+        hazard.life = (hazard.life || 0) + 1;
+        if (hazard.life < 26 && aabb(p, { x: hazard.x - 16, y: GROUND_Y - 58, w: 32, h: 58 }) && p.invuln <= 0) {
+          hurtPlayer(12 * state.run.diff.bossDmgMul, hazard.x);
+          p.vy = Math.min(p.vy, -4.4);
+        }
+        if (hazard.life > 42) ds.hazards.splice(i, 1);
+        continue;
+      }
+
+      if (hazard.type === "skull") {
+        hazard.life = (hazard.life || 0) + 1;
+        if (!hazard.spawned) {
+          hazard.spawned = true;
+          for (let k = 0; k < 3; k++) {
+            spawnProjectile({
+              x: hazard.x + (k - 1) * 8, y: GROUND_Y - 18,
+              vx: (k - 1) * 1.25, vy: -2.7, kind: "skull", owner: "enemy",
+              damage: 10 * state.run.diff.bossDmgMul, r: 7,
+              life: 80, maxLife: 80, color: "#c79bff"
+            });
+          }
+          burst(hazard.x, GROUND_Y - 10, "#8b5bd6", 18, 2.4, 2, 0.06);
+          state.camera.shake = Math.max(state.camera.shake, 4);
+          TP.audio.sfx("boss");
+        }
+        if (aabb(p, { x: hazard.x - 20, y: GROUND_Y - 44, w: 40, h: 44 }) && p.invuln <= 0) {
+          hurtPlayer(9 * state.run.diff.bossDmgMul, hazard.x);
+        }
+        if (hazard.life > 30) ds.hazards.splice(i, 1);
+        continue;
+      }
+
+      if (hazard.type === "flame") {
+        // Jato de chamas da parede da Mina: pule ou suba na plataforma.
+        hazard.life = (hazard.life || 0) + 1;
+        const reach = 176;
+        const flameBox = hazard.side > 0
+          ? { x: 0, y: GROUND_Y - 48, w: reach, h: 48 }
+          : { x: W - reach, y: GROUND_Y - 48, w: reach, h: 48 };
+        if (hazard.life < 64 && aabb(p, flameBox) && p.invuln <= 0) {
+          hurtPlayer(11 * state.run.diff.bossDmgMul, hazard.side > 0 ? 0 : W);
+        }
+        if (hazard.life === 1) {
+          burst(hazard.side > 0 ? 6 : W - 6, GROUND_Y - 24, "#ff9b4e", 16, 2.2, 2, 0.05);
+          TP.audio.sfx("wave");
+        }
+        if (hazard.life > 68) ds.hazards.splice(i, 1);
+        continue;
+      }
+
+      if (hazard.type === "grave") {
+        // Fissura das cinzas: um esqueleto em chamas sobe dela.
+        if (!hazard.spawned) {
+          hazard.spawned = true;
+          spawnSkeleton(hazard.x, p);
+        }
         ds.hazards.splice(i, 1);
+        continue;
       }
     }
 
     if (ds.key === "colosso") {
-      ds.rockTimer--;
-      if (ds.rockTimer <= 0) {
-        ds.rockTimer = b && b.phase === 2 ? 150 : 230;
+      ds.spikeTimer--;
+      if (ds.spikeTimer <= 0) {
+        ds.spikeTimer = b && b.phase === 2 ? 165 : 235;
         const base = p.x + p.w / 2;
-        spawnDimensionRock(base + rand(-90, 90));
-        if (b && b.phase === 2) spawnDimensionRock(base + rand(-130, 130));
+        ds.hazards.push({ type: "spike", x: clamp(base, 46, W - 46), warning: 38, life: 0 });
+        if (b && b.phase === 2) {
+          ds.hazards.push({ type: "spike", x: clamp(base + (base < W / 2 ? 150 : -150), 46, W - 46), warning: 52, life: 0 });
+        }
+        TP.audio.sfx("wave");
       }
     } else if (ds.key === "vulto") {
       ds.clones.forEach(function (clone, i) {
@@ -3239,6 +3352,15 @@
         }
         TP.audio.sfx("shoot");
       }
+      ds.skullTimer--;
+      if (ds.skullTimer <= 0) {
+        ds.skullTimer = b && b.phase === 2 ? 215 : 300;
+        const base = p.x + p.w / 2;
+        ds.hazards.push({ type: "skull", x: clamp(base + rand(-18, 18), 50, W - 50), warning: 42, life: 0, spawned: false });
+        if (b && b.phase === 2) {
+          ds.hazards.push({ type: "skull", x: clamp(base + (base < W / 2 ? 140 : -140), 50, W - 50), warning: 58, life: 0, spawned: false });
+        }
+      }
     } else if (ds.key === "corvo") {
       ds.wind.timer++;
       if (ds.wind.timer >= 300) {
@@ -3246,6 +3368,24 @@
         ds.wind.dir *= -1;
         state.camera.shake = Math.max(state.camera.shake, 3);
         TP.audio.sfx("wave");
+      }
+      ds.flockTimer--;
+      if (ds.flockTimer <= 0) {
+        ds.flockTimer = b && b.phase === 2 ? 235 : 320;
+        const fromLeft = p.x + p.w / 2 > W / 2;
+        const sx = fromLeft ? -22 : W + 22;
+        const dir = fromLeft ? 1 : -1;
+        const count = b && b.phase === 2 ? 6 : 4;
+        for (let i = 0; i < count; i++) {
+          spawnProjectile({
+            x: sx - dir * i * 24, y: 0, baseY: 196 + i * 19 + rand(-4, 4),
+            vx: dir * 3.1, vy: 0, kind: "bird", owner: "enemy",
+            damage: 9 * state.run.diff.bossDmgMul, r: 8,
+            life: 240, maxLife: 240, color: "#9fc8ff",
+            rot: i * 1.15, sineAmp: 17
+          });
+        }
+        TP.audio.sfx("boss");
       }
     } else if (ds.key === "ferrugem") {
       if (ds.anchorPulse > 0) ds.anchorPulse--;
@@ -3255,6 +3395,15 @@
         ds.anchors.forEach(function (anchor) {
           burst(anchor.x, anchor.y - 8, "#ffc36e", 12, 2, 2, 0.05);
         });
+      }
+      ds.flameTimer--;
+      if (ds.flameTimer <= 0) {
+        ds.flameTimer = b && b.phase === 2 ? 195 : 270;
+        const side = p.x + p.w / 2 < W / 2 ? 1 : -1;
+        ds.hazards.push({ type: "flame", side: side, warning: 36, life: 0 });
+        if (b && b.phase === 2) {
+          ds.hazards.push({ type: "flame", side: -side, warning: 62, life: 0 });
+        }
       }
     } else if (ds.key === "rei") {
       ds.ring.timer++;
@@ -3271,6 +3420,18 @@
         ds.ring.timer = 0;
         ds.ring.r = 300;
         TP.ui.toast("O anel de fogo recomeça. <strong>Corra para o centro.</strong>", "danger", 2600);
+      }
+      ds.skeletonTimer--;
+      if (ds.skeletonTimer <= 0) {
+        ds.skeletonTimer = b && b.phase === 2 ? 300 : 420;
+        const alive = level.enemies.filter(function (e) { return e.visual === "skeleton" && !e.dead; }).length;
+        if (alive < 4) {
+          const count = b && b.phase === 2 ? 2 : 1;
+          for (let i = 0; i < count; i++) {
+            const gx = clamp(p.x + p.w / 2 + (i === 0 ? -118 : 118) + rand(-26, 26), 54, W - 54);
+            ds.hazards.push({ type: "grave", x: gx, warning: 46 + i * 12, spawned: false });
+          }
+        }
       }
     } else if (ds.key === "titao") {
       ds.pistons.forEach(function (piston) {
@@ -3335,7 +3496,7 @@
   function chooseBossAttack(b) {
     let list = b.cfg.attacks.slice();
     if (b.phase === 2) {
-      if (b.key === "rei") list.push("rain", "volley");
+      if (b.key === "rei") list.push("rain", "swordwave");
       if (b.key === "corvo") list.push("feathers");
       if (b.key === "vulto") list.push("volley");
       if (b.key === "ferrugem") list.push("acid");
@@ -3478,6 +3639,86 @@
         });
       }
       TP.audio.sfx("shoot");
+      return;
+    }
+
+    if (attack === "rockfall") {
+      // Colosso: chuva de pedras (a arte 2 do chefe).
+      const count = b.phase === 2 ? 5 : 3;
+      const baseX = p.x + p.w / 2;
+      for (let i = 0; i < count; i++) {
+        const off = (i - (count - 1) / 2) * 58;
+        spawnDimensionRock(clamp(baseX + off + rand(-14, 14), 40, W - 40));
+      }
+      b.timer = b.phase === 2 ? 32 : 44;
+      TP.audio.sfx("boss");
+      return;
+    }
+
+    if (attack === "tendrils") {
+      // Vulto: tentáculos de fumaça que rastejam pelo chão.
+      const dir = p.x + p.w / 2 < cx ? -1 : 1;
+      const count = b.phase === 2 ? 5 : 3;
+      for (let i = 0; i < count; i++) {
+        spawnProjectile({
+          x: cx + rand(-12, 12), y: GROUND_Y - 30,
+          vx: dir * (2.6 + i * 0.36), vy: 0, kind: "tendril", owner: "enemy",
+          damage: 11 * diff.bossDmgMul, r: 10, life: 130, maxLife: 130,
+          color: "#8b5bd6"
+        });
+      }
+      TP.audio.sfx("wave");
+      return;
+    }
+
+    if (attack === "crescent") {
+      // Corvo: lâminas de vento em meia-lua.
+      const dir = p.x + p.w / 2 < cx ? -1 : 1;
+      const count = b.phase === 2 ? 3 : 2;
+      const targetY = clamp(p.y + p.h / 2, 80, GROUND_Y - 24);
+      for (let i = 0; i < count; i++) {
+        const yOff = (i - (count - 1) / 2) * 26;
+        spawnProjectile({
+          x: cx, y: clamp(targetY + yOff, 70, GROUND_Y - 18), vx: dir * 5.2, vy: 0,
+          kind: "crescent", owner: "enemy", damage: 14 * diff.bossDmgMul,
+          r: 12, life: 100, maxLife: 100, color: "#9fc8ff"
+        });
+      }
+      TP.audio.sfx("wave");
+      return;
+    }
+
+    if (attack === "gears") {
+      // Ferrugem: engrenagens em chamas rolando pelo chão.
+      const dir = p.x + p.w / 2 < cx ? -1 : 1;
+      const count = b.phase === 2 ? 3 : 2;
+      for (let i = 0; i < count; i++) {
+        spawnProjectile({
+          x: cx - dir * i * 26, y: GROUND_Y - 12, vx: dir * (2.4 + i * 0.55), vy: 0,
+          kind: "gear", owner: "enemy", damage: 14 * diff.bossDmgMul, r: 11,
+          life: 200, maxLife: 200, color: "#ffb066"
+        });
+      }
+      if (b.phase === 2) {
+        const px = clamp(p.x + p.w / 2 - 16, level.arena.left + 20, level.arena.right - 52);
+        spawnProjectile({
+          x: px, y: GROUND_Y - 100, vx: 0, vy: 0, kind: "pillar", owner: "enemy",
+          damage: 13 * diff.bossDmgMul, w: 32, h: 100, life: 100, maxLife: 100,
+          warning: 46, color: "#ff9b4e"
+        });
+      }
+      TP.audio.sfx("boss");
+      return;
+    }
+
+    if (attack === "swordwave") {
+      // Rei na segunda fase: a espada flamejante corta o ar.
+      const dir = p.x + p.w / 2 < cx ? -1 : 1;
+      spawnProjectile({
+        x: cx, y: clamp(p.y + p.h / 2, 80, GROUND_Y - 24), vx: dir * 4.8, vy: -0.2, kind: "crescent", owner: "enemy",
+        damage: 18 * diff.bossDmgMul, r: 14, life: 120, maxLife: 120, color: "#ff8a45"
+      });
+      TP.audio.sfx("wave");
       return;
     }
 
@@ -3754,6 +3995,8 @@
       color: opts.color || "#ffb06e", gravity: opts.gravity || 0,
       pierce: opts.pierce || 0, splash: opts.splash || 0,
       effect: opts.effect || "none", rot: opts.rot || 0,
+      baseY: opts.baseY != null ? opts.baseY : (opts.y || 0),
+      sineAmp: opts.sineAmp || 0, sineFreq: opts.sineFreq || 0.085,
       warning: opts.warning || 0, hitIds: {}, hitCd: 0,
       originX: opts.x || 0, originY: opts.y || 0,
       falloff: opts.falloff || null
@@ -3771,6 +4014,12 @@
     }
     if (pr.kind === "shock") {
       return { x: pr.x - (pr.w || 36) / 2, y: pr.y, w: pr.w || 36, h: pr.h || 36 };
+    }
+    if (pr.kind === "tendril") {
+      return { x: pr.x - 12, y: GROUND_Y - 54, w: 24, h: 54 };
+    }
+    if (pr.kind === "crescent") {
+      return { x: pr.x - 20, y: pr.y - 14, w: 40, h: 28 };
     }
     const r = pr.r || 6;
     return { x: pr.x - r, y: pr.y - r, w: r * 2, h: r * 2 };
@@ -3817,6 +4066,9 @@
         pr.x += pr.vx;
       } else if (pr.kind === "beam") {
         pr.x += pr.vx;
+      } else if (pr.kind === "bird") {
+        pr.x += pr.vx;
+        pr.y = pr.baseY + Math.sin((pr.maxLife - pr.life) * pr.sineFreq + pr.rot) * (pr.sineAmp || 16);
       } else {
         pr.vy += pr.gravity;
         pr.x += pr.vx;
